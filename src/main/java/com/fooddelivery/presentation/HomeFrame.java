@@ -1,57 +1,83 @@
 package com.fooddelivery.presentation;
 
 import java.awt.BorderLayout;
-
+import java.awt.GridLayout;
+import java.util.List;
 import javax.swing.*;
 
+import com.fooddelivery.domain.MenuItem;
+import com.fooddelivery.domain.Restaurant;
 import com.fooddelivery.domain.User;
 import com.fooddelivery.domain.UserRole;
+import com.fooddelivery.service.RestaurantService;
 
 public class HomeFrame extends JFrame {
 
     private static final long serialVersionUID = 1L;
 
-    public HomeFrame(User user, Runnable onLogout) {
+    public HomeFrame(User user, RestaurantService restaurantService, Runnable onLogout) {
         setTitle("Smart Food Delivery");
-        setSize(500, 300);
+        setSize(600, 400);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
-        JPanel content = new JPanel(new BorderLayout(10, 20));
-        content.setBorder(
-                BorderFactory.createEmptyBorder(25, 25, 25, 25));
+        JPanel mainPanel = new JPanel(new BorderLayout(10, 10));
+        mainPanel.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
 
         JLabel welcomeLabel = new JLabel(
-                "Welcome, " + user.getUsername(),
+                "Welcome, " + user.getUsername() + " (" + user.getRole() + ")",
                 SwingConstants.CENTER);
-
-        content.add(welcomeLabel, BorderLayout.NORTH);
-
-        String message;
+        mainPanel.add(welcomeLabel, BorderLayout.NORTH);
 
         if (user.getRole() == UserRole.CUSTOMER) {
-            message = "Customer Home - Restaurants and menus";
+            // عرض المطاعم المفتوحة للزبون (US1.2)
+            DefaultListModel<String> restaurantModel = new DefaultListModel<>();
+            List<Restaurant> openRestaurants = restaurantService.getOpenRestaurants();
+            for (Restaurant r : openRestaurants) {
+                restaurantModel.addElement(r.getName() + " (ID: " + r.getId() + ")");
+            }
+
+            JList<String> restaurantList = new JList<>(restaurantModel);
+            JScrollPane restScrollPane = new JScrollPane(restaurantList);
+            restScrollPane.setBorder(BorderFactory.createTitledBorder("Open Restaurants"));
+
+            // عرض المنيو الخاص بالمطعم المحدد (US1.3)
+            DefaultListModel<String> menuModel = new DefaultListModel<>();
+            JList<String> menuList = new JList<>(menuModel);
+            JScrollPane menuScrollPane = new JScrollPane(menuList);
+            menuScrollPane.setBorder(BorderFactory.createTitledBorder("Available Menu"));
+
+            restaurantList.addListSelectionListener(e -> {
+                if (!e.getValueIsAdjusting() && restaurantList.getSelectedIndex() != -1) {
+                    menuModel.clear();
+                    Restaurant selected = openRestaurants.get(restaurantList.getSelectedIndex());
+                    List<MenuItem> items = restaurantService.getAvailableMenu(selected.getId());
+                    for (MenuItem item : items) {
+                        menuModel.addElement(item.getName() + " - $" + item.getPrice());
+                    }
+                }
+            });
+
+            JPanel contentPanel = new JPanel(new GridLayout(1, 2, 10, 10));
+            contentPanel.add(restScrollPane);
+            contentPanel.add(menuScrollPane);
+            mainPanel.add(contentPanel, BorderLayout.CENTER);
+
         } else {
-            message = "Manager Home - Restaurant management";
+            JLabel managerLabel = new JLabel("Manager Dashboard - Restaurant Management", SwingConstants.CENTER);
+            mainPanel.add(managerLabel, BorderLayout.CENTER);
         }
 
-        JLabel pageLabel = new JLabel(
-                message, SwingConstants.CENTER);
-
-        content.add(pageLabel, BorderLayout.CENTER);
-
         JButton logoutButton = new JButton("Logout");
-
         logoutButton.addActionListener(event -> {
             dispose();
             onLogout.run();
         });
 
-        JPanel buttons = new JPanel();
-        buttons.add(logoutButton);
+        JPanel southPanel = new JPanel();
+        southPanel.add(logoutButton);
+        mainPanel.add(southPanel, BorderLayout.SOUTH);
 
-        content.add(buttons, BorderLayout.SOUTH);
-
-        add(content);
+        add(mainPanel);
     }
 }

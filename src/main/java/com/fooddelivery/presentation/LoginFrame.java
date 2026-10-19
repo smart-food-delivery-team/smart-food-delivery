@@ -6,20 +6,26 @@ import java.util.Arrays;
 
 import javax.swing.*;
 
+import com.fooddelivery.domain.MenuItem;
+import com.fooddelivery.domain.Restaurant;
 import com.fooddelivery.domain.User;
 import com.fooddelivery.domain.UserRole;
+import com.fooddelivery.persistence.RestaurantRepository;
 import com.fooddelivery.persistence.UserRepository;
 import com.fooddelivery.service.AuthService;
+import com.fooddelivery.service.RestaurantService;
 
 public class LoginFrame extends JFrame {
-	private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     private final AuthService authService;
+    private final RestaurantService restaurantService;
 
     private final JTextField usernameField = new JTextField();
     private final JPasswordField passwordField = new JPasswordField();
 
-    public LoginFrame(AuthService authService) {
+    public LoginFrame(AuthService authService, RestaurantService restaurantService) {
         this.authService = authService;
+        this.restaurantService = restaurantService;
 
         setTitle("Smart Food Delivery - Login");
         setSize(400, 230);
@@ -27,8 +33,7 @@ public class LoginFrame extends JFrame {
         setLocationRelativeTo(null);
 
         JPanel form = new JPanel(new GridLayout(3, 2, 10, 15));
-        form.setBorder(
-                BorderFactory.createEmptyBorder(25, 25, 25, 25));
+        form.setBorder(BorderFactory.createEmptyBorder(25, 25, 25, 25));
 
         form.add(new JLabel("Username:"));
         form.add(usernameField);
@@ -54,7 +59,7 @@ public class LoginFrame extends JFrame {
                     usernameField.getText(),
                     new String(password));
 
-            HomeFrame homeFrame = new HomeFrame(user, () -> {
+            HomeFrame homeFrame = new HomeFrame(user, restaurantService, () -> {
                 usernameField.setText("");
                 setVisible(true);
             });
@@ -76,21 +81,33 @@ public class LoginFrame extends JFrame {
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
-            UserRepository repository = new UserRepository();
+            UserRepository userRepository = new UserRepository();
+            userRepository.add(new User("customer1", "customer123", UserRole.CUSTOMER));
+            userRepository.add(new User("manager1", "manager123", UserRole.MANAGER));
 
-            repository.add(new User(
-                    "customer1",
-                    "customer123",
-                    UserRole.CUSTOMER));
+            AuthService authService = new AuthService(userRepository);
 
-            repository.add(new User(
-                    "manager1",
-                    "manager123",
-                    UserRole.MANAGER));
+            // إنشاء مطاعم ومنيو تجريبية للتأكد من عمل العرض
+            RestaurantRepository restaurantRepository = new RestaurantRepository();
 
-            AuthService authService = new AuthService(repository);
+            Restaurant r1 = new Restaurant("1", "Pizza Palace", true);
+            r1.addMenuItem(new MenuItem("m1", "Margherita Pizza", 10.5, true));
+            r1.addMenuItem(new MenuItem("m2", "Pepperoni Pizza", 12.5, true));
+            r1.addMenuItem(new MenuItem("m3", "Out of Stock Pizza", 15.0, false));
 
-            LoginFrame frame = new LoginFrame(authService);
+            Restaurant r2 = new Restaurant("2", "Burger Club", true);
+            r2.addMenuItem(new MenuItem("m4", "Cheese Burger", 8.0, true));
+            r2.addMenuItem(new MenuItem("m5", "Fries", 3.0, true));
+
+            Restaurant r3 = new Restaurant("3", "Closed Diner", false);
+
+            restaurantRepository.add(r1);
+            restaurantRepository.add(r2);
+            restaurantRepository.add(r3);
+
+            RestaurantService restaurantService = new RestaurantService(restaurantRepository);
+
+            LoginFrame frame = new LoginFrame(authService, restaurantService);
             frame.setVisible(true);
         });
     }
