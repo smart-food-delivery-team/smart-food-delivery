@@ -3,80 +3,155 @@ package com.fooddelivery.presentation;
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.util.List;
+
 import javax.swing.*;
 
 import com.fooddelivery.domain.MenuItem;
 import com.fooddelivery.domain.Restaurant;
 import com.fooddelivery.domain.User;
 import com.fooddelivery.domain.UserRole;
+import com.fooddelivery.service.OrderService;
 import com.fooddelivery.service.RestaurantService;
 
 public class HomeFrame extends JFrame {
 
     private static final long serialVersionUID = 1L;
 
-    public HomeFrame(User user, RestaurantService restaurantService, Runnable onLogout) {
+    public HomeFrame(
+            User user,
+            RestaurantService restaurantService,
+            OrderService orderService,
+            Runnable onLogout) {
+
         setTitle("Smart Food Delivery");
-        setSize(600, 400);
+        setSize(650, 420);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
         JPanel mainPanel = new JPanel(new BorderLayout(10, 10));
-        mainPanel.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
+        mainPanel.setBorder(
+                BorderFactory.createEmptyBorder(15, 15, 15, 15));
 
         JLabel welcomeLabel = new JLabel(
-                "Welcome, " + user.getUsername() + " (" + user.getRole() + ")",
+                "Welcome, " + user.getUsername()
+                        + " (" + user.getRole() + ")",
                 SwingConstants.CENTER);
+
         mainPanel.add(welcomeLabel, BorderLayout.NORTH);
 
+        JPanel buttonsPanel = new JPanel();
+
         if (user.getRole() == UserRole.CUSTOMER) {
-            // عرض المطاعم المفتوحة للزبون (US1.2)
-            DefaultListModel<String> restaurantModel = new DefaultListModel<>();
-            List<Restaurant> openRestaurants = restaurantService.getOpenRestaurants();
-            for (Restaurant r : openRestaurants) {
-                restaurantModel.addElement(r.getName() + " (ID: " + r.getId() + ")");
+            List<Restaurant> restaurants =
+                    restaurantService.getOpenRestaurants();
+
+            DefaultListModel<String> restaurantModel =
+                    new DefaultListModel<>();
+
+            for (Restaurant restaurant : restaurants) {
+                restaurantModel.addElement(restaurant.getName());
             }
 
             JList<String> restaurantList = new JList<>(restaurantModel);
-            JScrollPane restScrollPane = new JScrollPane(restaurantList);
-            restScrollPane.setBorder(BorderFactory.createTitledBorder("Open Restaurants"));
+            restaurantList.setSelectionMode(
+                    ListSelectionModel.SINGLE_SELECTION);
 
-            // عرض المنيو الخاص بالمطعم المحدد (US1.3)
-            DefaultListModel<String> menuModel = new DefaultListModel<>();
+            JScrollPane restaurantScroll =
+                    new JScrollPane(restaurantList);
+
+            restaurantScroll.setBorder(
+                    BorderFactory.createTitledBorder("Open Restaurants"));
+
+            DefaultListModel<String> menuModel =
+                    new DefaultListModel<>();
+
             JList<String> menuList = new JList<>(menuModel);
-            JScrollPane menuScrollPane = new JScrollPane(menuList);
-            menuScrollPane.setBorder(BorderFactory.createTitledBorder("Available Menu"));
+            JScrollPane menuScroll = new JScrollPane(menuList);
 
-            restaurantList.addListSelectionListener(e -> {
-                if (!e.getValueIsAdjusting() && restaurantList.getSelectedIndex() != -1) {
-                    menuModel.clear();
-                    Restaurant selected = openRestaurants.get(restaurantList.getSelectedIndex());
-                    List<MenuItem> items = restaurantService.getAvailableMenu(selected.getId());
-                    for (MenuItem item : items) {
-                        menuModel.addElement(item.getName() + " - $" + item.getPrice());
-                    }
+            menuScroll.setBorder(
+                    BorderFactory.createTitledBorder("Available Menu"));
+
+            restaurantList.addListSelectionListener(event -> {
+                if (event.getValueIsAdjusting()) {
+                    return;
+                }
+
+                menuModel.clear();
+
+                int index = restaurantList.getSelectedIndex();
+
+                if (index == -1) {
+                    return;
+                }
+
+                Restaurant selected = restaurants.get(index);
+
+                for (MenuItem item :
+                        restaurantService.getAvailableMenu(selected.getId())) {
+
+                    menuModel.addElement(
+                            item.getName() + " - " + item.getPrice());
                 }
             });
 
-            JPanel contentPanel = new JPanel(new GridLayout(1, 2, 10, 10));
-            contentPanel.add(restScrollPane);
-            contentPanel.add(menuScrollPane);
+            JPanel contentPanel = new JPanel(
+                    new GridLayout(1, 2, 10, 10));
+
+            contentPanel.add(restaurantScroll);
+            contentPanel.add(menuScroll);
+
             mainPanel.add(contentPanel, BorderLayout.CENTER);
 
+            JButton orderButton = new JButton("New Order");
+
+            orderButton.addActionListener(event -> {
+                int index = restaurantList.getSelectedIndex();
+
+                if (index == -1) {
+                    JOptionPane.showMessageDialog(
+                            this, "Select a restaurant first.");
+                    return;
+                }
+
+                OrderFrame orderFrame = new OrderFrame(
+                        this,
+                        user,
+                        restaurants.get(index),
+                        restaurantService,
+                        orderService);
+
+                orderFrame.setVisible(true);
+            });
+
+            buttonsPanel.add(orderButton);
+            JButton myOrdersButton = new JButton("My Orders");
+
+            myOrdersButton.addActionListener(event -> {
+                CustomerOrdersDialog dialog = new CustomerOrdersDialog(
+                        this, user, orderService);
+
+                dialog.setVisible(true);
+            });
+
+            buttonsPanel.add(myOrdersButton);
+            
         } else {
-            JLabel managerLabel = new JLabel("Manager Dashboard - Restaurant Management", SwingConstants.CENTER);
-            mainPanel.add(managerLabel, BorderLayout.CENTER);
+            mainPanel.add(
+                    new JLabel(
+                            "Manager Dashboard - Restaurant Management",
+                            SwingConstants.CENTER),
+                    BorderLayout.CENTER);
         }
 
         JButton logoutButton = new JButton("Logout");
+
         logoutButton.addActionListener(event -> {
             dispose();
             onLogout.run();
         });
 
-        JPanel southPanel = new JPanel();
-        southPanel.add(logoutButton);
-        mainPanel.add(southPanel, BorderLayout.SOUTH);
+        buttonsPanel.add(logoutButton);
+        mainPanel.add(buttonsPanel, BorderLayout.SOUTH);
 
         add(mainPanel);
     }

@@ -1,0 +1,116 @@
+package com.fooddelivery.domain;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+public class Order {
+
+    private final String id;
+    private final User customer;
+    private final Restaurant restaurant;
+    private final List<OrderItem> items;
+    private final String deliveryAddress;
+    private final BigDecimal total;
+
+    private OrderStatus status;
+
+    public Order(
+            String id,
+            User customer,
+            Restaurant restaurant,
+            List<OrderItem> items,
+            String deliveryAddress) {
+
+        if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Order ID is required.");
+        }
+
+        if (customer == null
+                || customer.getRole() != UserRole.CUSTOMER) {
+            throw new IllegalArgumentException(
+                    "A customer account is required.");
+        }
+
+        if (restaurant == null) {
+            throw new IllegalArgumentException(
+                    "Restaurant is required.");
+        }
+
+        if (!restaurant.isOpen()) {
+            throw new IllegalArgumentException(
+                    "Restaurant is closed.");
+        }
+
+        if (deliveryAddress == null || deliveryAddress.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Delivery address is required.");
+        }
+
+        if (items == null || items.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Order must contain at least one item.");
+        }
+
+        List<OrderItem> copiedItems = new java.util.ArrayList<>(items);
+        List<MenuItem> restaurantMenu = restaurant.getMenu();
+
+        BigDecimal calculatedTotal = BigDecimal.ZERO;
+
+        for (OrderItem item : copiedItems) {
+            if (item == null) {
+                throw new IllegalArgumentException(
+                        "Order item must not be null.");
+            }
+
+            if (!restaurantMenu.contains(item.getMenuItem())) {
+                throw new IllegalArgumentException(
+                        "Item does not belong to this restaurant.");
+            }
+
+            if (!item.getMenuItem().isAvailable()) {
+                throw new IllegalArgumentException(
+                        "Order contains an unavailable item.");
+            }
+
+            calculatedTotal = calculatedTotal.add(
+                    item.getSubtotal());
+        }
+
+        this.id = id;
+        this.customer = customer;
+        this.restaurant = restaurant;
+        this.items = List.copyOf(copiedItems);
+        this.deliveryAddress = deliveryAddress;
+        this.total = calculatedTotal;
+        this.status = OrderStatus.PENDING;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public User getCustomer() {
+        return customer;
+    }
+
+    public Restaurant getRestaurant() {
+        return restaurant;
+    }
+
+    public List<OrderItem> getItems() {
+        return items;
+    }
+
+    public String getDeliveryAddress() {
+        return deliveryAddress;
+    }
+
+    public BigDecimal getTotal() {
+        return total;
+    }
+
+    public OrderStatus getStatus() {
+        return status;
+    }
+}

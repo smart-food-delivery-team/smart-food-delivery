@@ -1,5 +1,7 @@
 package com.fooddelivery.presentation;
 
+import com.fooddelivery.persistence.OrderRepository;
+import com.fooddelivery.service.OrderService;
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.util.Arrays;
@@ -19,14 +21,15 @@ public class LoginFrame extends JFrame {
     private static final long serialVersionUID = 1L;
     private final AuthService authService;
     private final RestaurantService restaurantService;
-
+    private final OrderService orderService;
     private final JTextField usernameField = new JTextField();
     private final JPasswordField passwordField = new JPasswordField();
 
-    public LoginFrame(AuthService authService, RestaurantService restaurantService) {
-        this.authService = authService;
+    public LoginFrame(AuthService authService,RestaurantService restaurantService,OrderService orderService) {   
+    	this.authService = authService;
         this.restaurantService = restaurantService;
-
+        this.orderService = orderService;
+        
         setTitle("Smart Food Delivery - Login");
         setSize(400, 230);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -59,11 +62,15 @@ public class LoginFrame extends JFrame {
                     usernameField.getText(),
                     new String(password));
 
-            HomeFrame homeFrame = new HomeFrame(user, restaurantService, () -> {
-                usernameField.setText("");
-                setVisible(true);
-            });
-
+            HomeFrame homeFrame = new HomeFrame(
+                    user,
+                    restaurantService,
+                    orderService,
+                    () -> {
+                        usernameField.setText("");
+                        setVisible(true);
+                    });
+            
             setVisible(false);
             homeFrame.setVisible(true);
 
@@ -107,7 +114,13 @@ public class LoginFrame extends JFrame {
 
             RestaurantService restaurantService = new RestaurantService(restaurantRepository);
 
-            LoginFrame frame = new LoginFrame(authService, restaurantService);
+            OrderRepository orderRepository = new OrderRepository();
+
+            OrderService orderService = new OrderService(
+                    orderRepository, restaurantRepository);
+
+            LoginFrame frame = new LoginFrame(
+                    authService, restaurantService, orderService);    
             frame.setVisible(true);
         });
     }
