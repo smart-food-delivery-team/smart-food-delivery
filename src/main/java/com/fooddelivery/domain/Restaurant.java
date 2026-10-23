@@ -28,4 +28,21 @@ public class Restaurant {
     public String getName() { return name; }
     public boolean isOpen() { return open; }
     public List<MenuItem> getMenu() { return new ArrayList<>(menu); }
+    private double minOrderAmount = 15.0; // القيمة التجريبية
+    private List<String> allowedZones = List.of("Downtown", "University Campus", "City Center");
+
+    // مع دوال الـ Getters والـ Setters والتحقق
+    public boolean isZoneAllowed(String zone) {
+        if (zone == null) return false;
+        return allowedZones.contains(zone.trim());
+    }
+
+    public double getMinOrderAmount() {
+        return minOrderAmount;
+    }
+
+	public List<String> getAllowedZones() {
+		// TODO Auto-generated method stub
+		return null;
+	}
 }

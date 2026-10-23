@@ -13,7 +13,7 @@ public class RestaurantService {
         this.repository = repository;
     }
 
-    // US1.2: عرض المطاعم المفتوحة فقط وإخفاء المغلقة
+   
     public List<Restaurant> getOpenRestaurants() {
         return repository.findAll().stream()
                 .filter(Restaurant::isOpen)

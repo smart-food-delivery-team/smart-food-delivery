@@ -80,7 +80,11 @@ public class OrderFrame extends JDialog {
 
         mainPanel.add(cartScroll, BorderLayout.CENTER);
 
-        JTextField addressField = new JTextField();
+        List<String> allowedZones = restaurant.getAllowedZones();
+        if (allowedZones == null || allowedZones.isEmpty()) {
+            allowedZones = List.of("Downtown", "University Campus", "City Center");
+        }
+        JComboBox<String> addressBox = new JComboBox<>(allowedZones.toArray(new String[0]));
 
         JButton removeButton = new JButton("Remove Selected");
         JButton placeButton = new JButton("Place Order");
@@ -90,7 +94,7 @@ public class OrderFrame extends JDialog {
         JPanel addressPanel = new JPanel(new BorderLayout(10, 0));
         addressPanel.add(new JLabel("Delivery Address:"),
                 BorderLayout.WEST);
-        addressPanel.add(addressField, BorderLayout.CENTER);
+        addressPanel.add(addressBox, BorderLayout.CENTER);
 
         JPanel buttonsPanel = new JPanel();
         buttonsPanel.add(removeButton);
@@ -143,11 +147,13 @@ public class OrderFrame extends JDialog {
 
         placeButton.addActionListener(event -> {
             try {
+                String selectedAddress = (String) addressBox.getSelectedItem();
+
                 Order order = orderService.placeOrder(
                         customer,
                         restaurant.getId(),
                         cart,
-                        addressField.getText());
+                        selectedAddress);
 
                 JOptionPane.showMessageDialog(
                         this,
