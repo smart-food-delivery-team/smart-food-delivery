@@ -15,6 +15,7 @@ public class Order {
     private final BigDecimal total;
 
     private OrderStatus status;
+    private Driver assignedDriver;
 
     public Order(
             String id,
@@ -143,6 +144,39 @@ public class Order {
         return status;
     }
 
+    public Driver getAssignedDriver() {
+        return assignedDriver;
+    }
+
+    public void assignDriver(Driver driver) {
+        if (driver == null) {
+            throw new IllegalArgumentException(
+                    "Driver is required.");
+        }
+
+        if (status == OrderStatus.CANCELLED
+                || status == OrderStatus.DELIVERED
+                || status == OrderStatus.OUT_FOR_DELIVERY) {
+
+            throw new IllegalStateException(
+                    "Cannot assign a driver to an order in status "
+                            + status + ".");
+        }
+
+        if (assignedDriver != null) {
+            throw new IllegalStateException(
+                    "Order already has an assigned driver.");
+        }
+
+        if (!driver.isAvailable()) {
+            throw new IllegalStateException(
+                    "Driver is not available.");
+        }
+
+        driver.markBusy();
+        assignedDriver = driver;
+    }
+
     public void setStatus(OrderStatus nextStatus) {
         if (nextStatus == null) {
             throw new IllegalArgumentException(
@@ -181,6 +215,13 @@ public class Order {
             throw new IllegalStateException(
                     "Cannot change order status from "
                             + status + " to " + nextStatus + ".");
+        }
+
+        if ((nextStatus == OrderStatus.CANCELLED
+                || nextStatus == OrderStatus.DELIVERED)
+                && assignedDriver != null) {
+
+            assignedDriver.markAvailable();
         }
 
         this.status = nextStatus;

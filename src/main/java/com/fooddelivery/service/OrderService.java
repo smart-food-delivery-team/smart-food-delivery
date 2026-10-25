@@ -31,7 +31,6 @@ public class OrderService {
         this.restaurantRepository = restaurantRepository;
     }
 
-    // Temporary compatibility with existing calls.
     public Order placeOrder(
             User customer,
             String restaurantId,
@@ -113,18 +112,35 @@ public class OrderService {
     }
 
     public void confirmOrder(Order order) {
-        requireSavedOrder(order);
-        order.setStatus(OrderStatus.CONFIRMED);
+        updateOrderStatus(order, OrderStatus.CONFIRMED);
     }
 
     public void startPreparing(Order order) {
-        requireSavedOrder(order);
-        order.setStatus(OrderStatus.PREPARING);
+        updateOrderStatus(order, OrderStatus.PREPARING);
     }
 
     public void cancelOrder(Order order) {
+        updateOrderStatus(order, OrderStatus.CANCELLED);
+    }
+
+    public void updateOrderStatus(
+            Order order,
+            OrderStatus nextStatus) {
+
         requireSavedOrder(order);
-        order.setStatus(OrderStatus.CANCELLED);
+
+        if (nextStatus == null) {
+            throw new IllegalArgumentException(
+                    "Order status is required.");
+        }
+
+        if (nextStatus == OrderStatus.OUT_FOR_DELIVERY
+                && order.getAssignedDriver() == null) {
+            throw new IllegalStateException(
+                    "Assign a driver before sending the order for delivery.");
+        }
+
+        order.setStatus(nextStatus);
     }
 
     public List<Order> getCustomerOrders(User customer) {
