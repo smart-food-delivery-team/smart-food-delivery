@@ -17,7 +17,7 @@ import com.fooddelivery.service.OrderService;
 import com.fooddelivery.service.RestaurantService;
 
 public class OrderFrame extends JDialog {
-	
+
     private static final long serialVersionUID = 1L;
 
     private final List<OrderItem> cart = new ArrayList<>();
@@ -28,17 +28,18 @@ public class OrderFrame extends JDialog {
     private final JLabel totalLabel = new JLabel("Total: 0.00");
 
     public OrderFrame(
-    		 JFrame owner
-    		 ,User customer,
+            JFrame owner,
+            User customer,
             Restaurant restaurant,
             RestaurantService restaurantService,
             OrderService orderService) {
 
-    	super(owner, true);
+        super(owner, true);
+
         setTitle("New Order - " + restaurant.getName());
-        setSize(600, 450);
-        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        setLocationRelativeTo(null);
+        setSize(650, 500);
+        setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        setLocationRelativeTo(owner);
 
         JPanel mainPanel = new JPanel(new BorderLayout(10, 10));
         mainPanel.setBorder(
@@ -59,7 +60,8 @@ public class OrderFrame extends JDialog {
 
         JButton addButton = new JButton("Add to Cart");
 
-        JPanel selectionPanel = new JPanel(new GridLayout(2, 3, 10, 5));
+        JPanel selectionPanel =
+                new JPanel(new GridLayout(2, 3, 10, 5));
 
         selectionPanel.add(new JLabel("Item"));
         selectionPanel.add(new JLabel("Quantity"));
@@ -72,7 +74,8 @@ public class OrderFrame extends JDialog {
         mainPanel.add(selectionPanel, BorderLayout.NORTH);
 
         JList<String> cartList = new JList<>(cartModel);
-        cartList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        cartList.setSelectionMode(
+                ListSelectionModel.SINGLE_SELECTION);
 
         JScrollPane cartScroll = new JScrollPane(cartList);
         cartScroll.setBorder(
@@ -81,28 +84,36 @@ public class OrderFrame extends JDialog {
         mainPanel.add(cartScroll, BorderLayout.CENTER);
 
         List<String> allowedZones = restaurant.getAllowedZones();
-        if (allowedZones == null || allowedZones.isEmpty()) {
-            allowedZones = List.of("Downtown", "University Campus", "City Center");
-        }
-        JComboBox<String> addressBox = new JComboBox<>(allowedZones.toArray(new String[0]));
+
+        JComboBox<String> zoneBox = new JComboBox<>(
+                allowedZones.toArray(new String[0]));
+
+        zoneBox.setSelectedIndex(-1);
+
+        JTextField addressField = new JTextField();
 
         JButton removeButton = new JButton("Remove Selected");
         JButton placeButton = new JButton("Place Order");
 
-        JPanel detailsPanel = new JPanel(new GridLayout(3, 1, 5, 5));
+        JPanel addressPanel =
+                new JPanel(new GridLayout(2, 2, 10, 10));
 
-        JPanel addressPanel = new JPanel(new BorderLayout(10, 0));
-        addressPanel.add(new JLabel("Delivery Address:"),
-                BorderLayout.WEST);
-        addressPanel.add(addressBox, BorderLayout.CENTER);
+        addressPanel.add(new JLabel("Delivery Zone:"));
+        addressPanel.add(zoneBox);
+
+        addressPanel.add(new JLabel("Street / Building:"));
+        addressPanel.add(addressField);
 
         JPanel buttonsPanel = new JPanel();
         buttonsPanel.add(removeButton);
         buttonsPanel.add(placeButton);
 
-        detailsPanel.add(totalLabel);
-        detailsPanel.add(addressPanel);
-        detailsPanel.add(buttonsPanel);
+        JPanel detailsPanel =
+                new JPanel(new BorderLayout(10, 10));
+
+        detailsPanel.add(totalLabel, BorderLayout.NORTH);
+        detailsPanel.add(addressPanel, BorderLayout.CENTER);
+        detailsPanel.add(buttonsPanel, BorderLayout.SOUTH);
 
         mainPanel.add(detailsPanel, BorderLayout.SOUTH);
 
@@ -147,13 +158,14 @@ public class OrderFrame extends JDialog {
 
         placeButton.addActionListener(event -> {
             try {
-                String selectedAddress = (String) addressBox.getSelectedItem();
+                String zone = (String) zoneBox.getSelectedItem();
 
                 Order order = orderService.placeOrder(
                         customer,
                         restaurant.getId(),
                         cart,
-                        selectedAddress);
+                        zone,
+                        addressField.getText());
 
                 JOptionPane.showMessageDialog(
                         this,
@@ -161,8 +173,11 @@ public class OrderFrame extends JDialog {
                                 + "\nOrder ID: " + order.getId()
                                 + "\nStatus: " + order.getStatus()
                                 + "\nTotal: "
-                                + order.getTotal().toPlainString(),
-                        "Order Confirmed",
+                                + order.getTotal().toPlainString()
+                                + "\nZone: " + order.getDeliveryZone()
+                                + "\nAddress: "
+                                + order.getDeliveryAddress(),
+                        "Order Created",
                         JOptionPane.INFORMATION_MESSAGE);
 
                 dispose();

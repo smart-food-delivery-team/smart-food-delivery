@@ -41,8 +41,7 @@ public class Restaurant {
         return minOrderAmount;
     }
 
-	public List<String> getAllowedZones() {
-		// TODO Auto-generated method stub
-		return null;
-	}
+    public List<String> getAllowedZones() {
+        return List.copyOf(allowedZones);
+    }
 }

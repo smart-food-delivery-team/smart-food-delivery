@@ -24,6 +24,7 @@ public class OrderServiceTest {
     private OrderService orderService;
 
     private User customer;
+    private Restaurant restaurant;
     private MenuItem pizza;
 
     @BeforeEach
@@ -33,8 +34,7 @@ public class OrderServiceTest {
         RestaurantRepository restaurantRepository =
                 new RestaurantRepository();
 
-        Restaurant restaurant =
-                new Restaurant("r1", "Pizza Palace", true);
+        restaurant = new Restaurant("r1", "Pizza Palace", true);
 
         pizza = new MenuItem("m1", "Pizza", 10.5, true);
         restaurant.addMenuItem(pizza);
@@ -48,13 +48,18 @@ public class OrderServiceTest {
                 orderRepository, restaurantRepository);
     }
 
-    @Test
-    void validOrderIsSavedWithCorrectTotalAndStatus() {
-        Order order = orderService.placeOrder(
-                customer,
+    private Order placeValidOrder(User owner) {
+        return orderService.placeOrder(
+                owner,
                 "r1",
                 List.of(new OrderItem(pizza, 2)),
-                "Nablus - Main Street");
+                "Downtown",
+                "Main Street, Building 12");
+    }
+
+    @Test
+    void validOrderIsSavedWithCorrectTotalAndStatus() {
+        Order order = placeValidOrder(customer);
 
         assertFalse(order.getId().isBlank());
         assertEquals(OrderStatus.PENDING, order.getStatus());
@@ -72,36 +77,51 @@ public class OrderServiceTest {
 
     @Test
     void emptyOrderIsRejectedWithoutSaving() {
-        assertThrows(IllegalArgumentException.class, () ->
-                orderService.placeOrder(
+        IllegalArgumentException error = assertThrows(
+                IllegalArgumentException.class,
+                () -> orderService.placeOrder(
                         customer,
                         "r1",
                         List.of(),
-                        "Nablus - Main Street"));
+                        "Downtown",
+                        "Main Street, Building 12"));
+
+        assertEquals(
+                "Order must contain at least one item.",
+                error.getMessage());
 
         assertTrue(orderRepository.findAll().isEmpty());
     }
 
     @Test
     void unknownRestaurantIsRejectedWithoutSaving() {
-        assertThrows(IllegalArgumentException.class, () ->
-                orderService.placeOrder(
+        IllegalArgumentException error = assertThrows(
+                IllegalArgumentException.class,
+                () -> orderService.placeOrder(
                         customer,
                         "unknown",
-                        List.of(new OrderItem(pizza, 1)),
-                        "Nablus - Main Street"));
+                        List.of(new OrderItem(pizza, 2)),
+                        "Downtown",
+                        "Main Street, Building 12"));
 
+        assertEquals("Restaurant not found.", error.getMessage());
         assertTrue(orderRepository.findAll().isEmpty());
     }
 
     @Test
     void blankAddressIsRejectedWithoutSaving() {
-        assertThrows(IllegalArgumentException.class, () ->
-                orderService.placeOrder(
+        IllegalArgumentException error = assertThrows(
+                IllegalArgumentException.class,
+                () -> orderService.placeOrder(
                         customer,
                         "r1",
-                        List.of(new OrderItem(pizza, 1)),
+                        List.of(new OrderItem(pizza, 2)),
+                        "Downtown",
                         "   "));
+
+        assertEquals(
+                "Delivery address cannot be empty.",
+                error.getMessage());
 
         assertTrue(orderRepository.findAll().isEmpty());
     }
@@ -111,17 +131,8 @@ public class OrderServiceTest {
         User otherCustomer = new User(
                 "customer2", "password123", UserRole.CUSTOMER);
 
-        Order firstOrder = orderService.placeOrder(
-                customer,
-                "r1",
-                List.of(new OrderItem(pizza, 1)),
-                "Nablus - Main Street");
-
-        orderService.placeOrder(
-                otherCustomer,
-                "r1",
-                List.of(new OrderItem(pizza, 2)),
-                "Nablus - Second Street");
+        Order firstOrder = placeValidOrder(customer);
+        placeValidOrder(otherCustomer);
 
         List<Order> result = orderService.getCustomerOrders(customer);
 
@@ -139,31 +150,233 @@ public class OrderServiceTest {
         User manager = new User(
                 "manager1", "manager123", UserRole.MANAGER);
 
-        assertThrows(IllegalArgumentException.class, () ->
-                orderService.placeOrder(
-                        manager,
-                        "r1",
-                        List.of(new OrderItem(pizza, 1)),
-                        "Nablus - Main Street"));
+        IllegalArgumentException error = assertThrows(
+                IllegalArgumentException.class,
+                () -> placeValidOrder(manager));
+
+        assertEquals(
+                "A customer account is required.",
+                error.getMessage());
 
         assertTrue(orderRepository.findAll().isEmpty());
     }
 
     @Test
     void multipleOrdersAreSavedWithDifferentIds() {
-        Order first = orderService.placeOrder(
-                customer,
-                "r1",
-                List.of(new OrderItem(pizza, 1)),
-                "Nablus - Main Street");
-
-        Order second = orderService.placeOrder(
-                customer,
-                "r1",
-                List.of(new OrderItem(pizza, 2)),
-                "Nablus - Main Street");
+        Order first = placeValidOrder(customer);
+        Order second = placeValidOrder(customer);
 
         assertNotEquals(first.getId(), second.getId());
         assertEquals(2, orderRepository.findAll().size());
+    }
+
+    @Test
+    void addressOutsideDeliveryZoneIsRejected() {
+        IllegalArgumentException error = assertThrows(
+                IllegalArgumentException.class,
+                () -> orderService.placeOrder(
+                        customer,
+                        "r1",
+                        List.of(new OrderItem(pizza, 2)),
+                        "Outside City",
+                        "Main Street, Building 12"));
+
+        assertEquals(
+                "Delivery address is out of the restaurant's allowed zones.",
+                error.getMessage());
+
+        assertTrue(orderRepository.findAll().isEmpty());
+    }
+
+    @Test
+    void orderBelowMinimumIsRejected() {
+        IllegalArgumentException error = assertThrows(
+                IllegalArgumentException.class,
+                () -> orderService.placeOrder(
+                        customer,
+                        "r1",
+                        List.of(new OrderItem(pizza, 1)),
+                        "Downtown",
+                        "Main Street, Building 12"));
+
+        assertTrue(error.getMessage().contains(
+                "minimum order amount"));
+
+        assertTrue(orderRepository.findAll().isEmpty());
+    }
+
+    @Test
+    void orderExactlyAtMinimumIsAccepted() {
+        MenuItem item = new MenuItem(
+                "m2", "Meal", 7.5, true);
+
+        restaurant.addMenuItem(item);
+
+        Order order = orderService.placeOrder(
+                customer,
+                "r1",
+                List.of(new OrderItem(item, 2)),
+                "Downtown",
+                "Main Street, Building 12");
+
+        assertEquals(
+                0,
+                new BigDecimal("15.00").compareTo(order.getTotal()));
+
+        assertTrue(orderRepository.findById(order.getId()).isPresent());
+    }
+
+    @Test
+    void pendingOrderCanBeCancelled() {
+        Order order = placeValidOrder(customer);
+
+        orderService.cancelOrder(order);
+
+        assertEquals(OrderStatus.CANCELLED, order.getStatus());
+
+        assertEquals(
+                OrderStatus.CANCELLED,
+                orderRepository.findById(order.getId())
+                        .orElseThrow().getStatus());
+    }
+
+    @Test
+    void preparingOrderCannotBeCancelled() {
+        Order order = placeValidOrder(customer);
+
+        orderService.confirmOrder(order);
+        orderService.startPreparing(order);
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> orderService.cancelOrder(order));
+
+        assertEquals(OrderStatus.PREPARING, order.getStatus());
+    }
+
+    @Test
+    void pendingOrderCannotSkipConfirmation() {
+        Order order = placeValidOrder(customer);
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> orderService.startPreparing(order));
+
+        assertEquals(OrderStatus.PENDING, order.getStatus());
+    }
+
+    @Test
+    void cancelledOrderCannotBeConfirmed() {
+        Order order = placeValidOrder(customer);
+
+        orderService.cancelOrder(order);
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> orderService.confirmOrder(order));
+
+        assertEquals(OrderStatus.CANCELLED, order.getStatus());
+    }
+
+    @Test
+    void unsavedOrderCannotBeCancelledThroughService() {
+        Order unsavedOrder = new Order(
+                "unsaved",
+                customer,
+                restaurant,
+                List.of(new OrderItem(pizza, 2)),
+                "Downtown",
+                "Main Street, Building 12");
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> orderService.cancelOrder(unsavedOrder));
+
+        assertEquals(OrderStatus.PENDING, unsavedOrder.getStatus());
+    }
+
+    @Test
+    void deliveryZoneAndDetailedAddressAreSavedSeparately() {
+        Order order = placeValidOrder(customer);
+
+        assertEquals("Downtown", order.getDeliveryZone());
+
+        assertEquals(
+                "Main Street, Building 12",
+                order.getDeliveryAddress());
+
+        assertSame(
+                order,
+                orderRepository.findById(order.getId()).orElseThrow());
+    }
+
+    @Test
+    void missingZoneIsRejectedWithoutSaving() {
+        IllegalArgumentException error = assertThrows(
+                IllegalArgumentException.class,
+                () -> orderService.placeOrder(
+                        customer,
+                        "r1",
+                        List.of(new OrderItem(pizza, 2)),
+                        null,
+                        "Main Street, Building 12"));
+
+        assertEquals(
+                "Delivery zone is required.",
+                error.getMessage());
+
+        assertTrue(orderRepository.findAll().isEmpty());
+    }
+
+    @Test
+    void blankZoneIsRejectedWithoutSaving() {
+        IllegalArgumentException error = assertThrows(
+                IllegalArgumentException.class,
+                () -> orderService.placeOrder(
+                        customer,
+                        "r1",
+                        List.of(new OrderItem(pizza, 2)),
+                        "   ",
+                        "Main Street, Building 12"));
+
+        assertEquals(
+                "Delivery zone is required.",
+                error.getMessage());
+
+        assertTrue(orderRepository.findAll().isEmpty());
+    }
+
+    @Test
+    void nullDetailedAddressIsRejectedWithoutSaving() {
+        IllegalArgumentException error = assertThrows(
+                IllegalArgumentException.class,
+                () -> orderService.placeOrder(
+                        customer,
+                        "r1",
+                        List.of(new OrderItem(pizza, 2)),
+                        "Downtown",
+                        null));
+
+        assertEquals(
+                "Delivery address cannot be empty.",
+                error.getMessage());
+
+        assertTrue(orderRepository.findAll().isEmpty());
+    }
+
+    @Test
+    void zoneAndAddressAreTrimmedBeforeSaving() {
+        Order order = orderService.placeOrder(
+                customer,
+                "r1",
+                List.of(new OrderItem(pizza, 2)),
+                "  Downtown  ",
+                "  Main Street, Building 12  ");
+
+        assertEquals("Downtown", order.getDeliveryZone());
+
+        assertEquals(
+                "Main Street, Building 12",
+                order.getDeliveryAddress());
     }
 }

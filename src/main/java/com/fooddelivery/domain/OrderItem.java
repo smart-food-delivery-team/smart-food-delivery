@@ -51,9 +51,4 @@ public class OrderItem {
     public BigDecimal getSubtotal() {
         return unitPrice.multiply(BigDecimal.valueOf(quantity));
     }
-
-	public int getPrice() {
-		// TODO Auto-generated method stub
-		return 0;
-	}
 }

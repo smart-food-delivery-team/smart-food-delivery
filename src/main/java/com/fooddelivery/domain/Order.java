@@ -1,6 +1,7 @@
 package com.fooddelivery.domain;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 
 public class Order {
@@ -9,6 +10,7 @@ public class Order {
     private final User customer;
     private final Restaurant restaurant;
     private final List<OrderItem> items;
+    private final String deliveryZone;
     private final String deliveryAddress;
     private final BigDecimal total;
 
@@ -19,6 +21,23 @@ public class Order {
             User customer,
             Restaurant restaurant,
             List<OrderItem> items,
+            String deliveryAddress) {
+
+        this(
+                id,
+                customer,
+                restaurant,
+                items,
+                deliveryAddress,
+                deliveryAddress);
+    }
+
+    public Order(
+            String id,
+            User customer,
+            Restaurant restaurant,
+            List<OrderItem> items,
+            String deliveryZone,
             String deliveryAddress) {
 
         if (id == null || id.isBlank()) {
@@ -42,6 +61,11 @@ public class Order {
                     "Restaurant is closed.");
         }
 
+        if (deliveryZone == null || deliveryZone.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Delivery zone is required.");
+        }
+
         if (deliveryAddress == null || deliveryAddress.isBlank()) {
             throw new IllegalArgumentException(
                     "Delivery address is required.");
@@ -52,7 +76,7 @@ public class Order {
                     "Order must contain at least one item.");
         }
 
-        List<OrderItem> copiedItems = new java.util.ArrayList<>(items);
+        List<OrderItem> copiedItems = new ArrayList<>(items);
         List<MenuItem> restaurantMenu = restaurant.getMenu();
 
         BigDecimal calculatedTotal = BigDecimal.ZERO;
@@ -81,7 +105,8 @@ public class Order {
         this.customer = customer;
         this.restaurant = restaurant;
         this.items = List.copyOf(copiedItems);
-        this.deliveryAddress = deliveryAddress;
+        this.deliveryZone = deliveryZone.trim();
+        this.deliveryAddress = deliveryAddress.trim();
         this.total = calculatedTotal;
         this.status = OrderStatus.PENDING;
     }
@@ -102,6 +127,10 @@ public class Order {
         return items;
     }
 
+    public String getDeliveryZone() {
+        return deliveryZone;
+    }
+
     public String getDeliveryAddress() {
         return deliveryAddress;
     }
@@ -114,7 +143,46 @@ public class Order {
         return status;
     }
 
-    public void setStatus(OrderStatus status) {
-        this.status = status;
+    public void setStatus(OrderStatus nextStatus) {
+        if (nextStatus == null) {
+            throw new IllegalArgumentException(
+                    "Order status is required.");
+        }
+
+        boolean allowed;
+
+        switch (status) {
+            case PENDING:
+                allowed = nextStatus == OrderStatus.CONFIRMED
+                        || nextStatus == OrderStatus.CANCELLED;
+                break;
+
+            case CONFIRMED:
+                allowed = nextStatus == OrderStatus.PREPARING;
+                break;
+
+            case PREPARING:
+                allowed = nextStatus == OrderStatus.READY;
+                break;
+
+            case READY:
+                allowed = nextStatus == OrderStatus.OUT_FOR_DELIVERY;
+                break;
+
+            case OUT_FOR_DELIVERY:
+                allowed = nextStatus == OrderStatus.DELIVERED;
+                break;
+
+            default:
+                allowed = false;
+        }
+
+        if (!allowed) {
+            throw new IllegalStateException(
+                    "Cannot change order status from "
+                            + status + " to " + nextStatus + ".");
+        }
+
+        this.status = nextStatus;
     }
 }
