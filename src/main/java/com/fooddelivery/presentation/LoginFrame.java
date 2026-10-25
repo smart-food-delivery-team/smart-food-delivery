@@ -190,7 +190,7 @@ public class LoginFrame extends JFrame {
 
             NotificationManager notificationManager = new NotificationManager();
 
-         // 2. مرره عند إنشاء OrderService
+         
          OrderService orderService = new OrderService(
                  orderRepository, restaurantRepository, notificationManager);
 
