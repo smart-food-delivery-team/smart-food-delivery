@@ -11,6 +11,7 @@ import com.fooddelivery.domain.MenuItem;
 import com.fooddelivery.domain.Restaurant;
 import com.fooddelivery.domain.User;
 import com.fooddelivery.domain.UserRole;
+import com.fooddelivery.observer.NotificationManager;
 import com.fooddelivery.persistence.DriverRepository;
 import com.fooddelivery.persistence.OrderRepository;
 import com.fooddelivery.persistence.RestaurantRepository;
@@ -187,8 +188,11 @@ public class LoginFrame extends JFrame {
             OrderRepository orderRepository =
                     new OrderRepository();
 
-            OrderService orderService = new OrderService(
-                    orderRepository, restaurantRepository);
+            NotificationManager notificationManager = new NotificationManager();
+
+         // 2. مرره عند إنشاء OrderService
+         OrderService orderService = new OrderService(
+                 orderRepository, restaurantRepository, notificationManager);
 
             DriverRepository driverRepository =
                     new DriverRepository();
@@ -202,9 +206,8 @@ public class LoginFrame extends JFrame {
             driverRepository.add(new Driver(
                     "d3", "Ali", 8, 0, 30));
 
-            DriverAssignmentService assignmentService =
-                    new DriverAssignmentService(
-                            driverRepository, orderRepository);
+            DriverAssignmentService assignmentService = new DriverAssignmentService(
+                    driverRepository, orderRepository, notificationManager);
 
             LoginFrame frame = new LoginFrame(
                     authService,

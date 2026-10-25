@@ -41,7 +41,7 @@ public class DriverAssignmentServiceTest {
         orderRepository = new OrderRepository();
 
         assignmentService = new DriverAssignmentService(
-                driverRepository, orderRepository);
+                driverRepository, orderRepository, null);
 
         restaurant = new Restaurant(
                 "r1", "Pizza Palace", true, 0, 0);

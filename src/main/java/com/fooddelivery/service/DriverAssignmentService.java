@@ -6,6 +6,7 @@ import com.fooddelivery.domain.Driver;
 import com.fooddelivery.domain.Order;
 import com.fooddelivery.domain.OrderStatus;
 import com.fooddelivery.domain.Restaurant;
+import com.fooddelivery.observer.NotificationManager;
 import com.fooddelivery.persistence.DriverRepository;
 import com.fooddelivery.persistence.OrderRepository;
 import com.fooddelivery.strategy.DriverSelectionStrategy;
@@ -14,18 +15,21 @@ public class DriverAssignmentService {
 
     private final DriverRepository driverRepository;
     private final OrderRepository orderRepository;
+    private final NotificationManager notificationManager; // 1. إضافة متغير مدير الإشعارات
 
     public DriverAssignmentService(
             DriverRepository driverRepository,
-            OrderRepository orderRepository) {
+            OrderRepository orderRepository,
+            NotificationManager notificationManager) { // 2. حقنه عبر الـ Constructor
 
-        if (driverRepository == null || orderRepository == null) {
+        if (driverRepository == null || orderRepository == null || notificationManager == null) {
             throw new IllegalArgumentException(
-                    "Driver and order repositories are required.");
+                    "Driver, order repositories and notification manager are required.");
         }
 
         this.driverRepository = driverRepository;
         this.orderRepository = orderRepository;
+        this.notificationManager = notificationManager;
     }
 
     public Driver assignDriver(
@@ -83,7 +87,11 @@ public class DriverAssignmentService {
                     "Strategy did not select an eligible available driver.");
         }
 
+        // تنفيذ تعيين السائق بنجاح
         order.assignDriver(selectedDriver);
+
+        // 3. إرسال إشعار تعيين السائق عبر الـ Observer Pattern فور نجاح العملية
+        notificationManager.notifyDriverAssigned(order, selectedDriver);
 
         return selectedDriver;
     }

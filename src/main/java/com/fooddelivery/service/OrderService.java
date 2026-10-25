@@ -10,6 +10,7 @@ import com.fooddelivery.domain.OrderStatus;
 import com.fooddelivery.domain.Restaurant;
 import com.fooddelivery.domain.User;
 import com.fooddelivery.domain.UserRole;
+import com.fooddelivery.observer.NotificationManager;
 import com.fooddelivery.persistence.OrderRepository;
 import com.fooddelivery.persistence.RestaurantRepository;
 
@@ -17,18 +18,21 @@ public class OrderService {
 
     private final OrderRepository orderRepository;
     private final RestaurantRepository restaurantRepository;
+    private final NotificationManager notificationManager; // 1. إضافة مدير الإشعارات
 
     public OrderService(
             OrderRepository orderRepository,
-            RestaurantRepository restaurantRepository) {
+            RestaurantRepository restaurantRepository,
+            NotificationManager notificationManager) { // 2. حقنه عبر الـ Constructor
 
-        if (orderRepository == null || restaurantRepository == null) {
+        if (orderRepository == null || restaurantRepository == null || notificationManager == null) {
             throw new IllegalArgumentException(
-                    "Order and restaurant repositories are required.");
+                    "Order, restaurant repositories and notification manager are required.");
         }
 
         this.orderRepository = orderRepository;
         this.restaurantRepository = restaurantRepository;
+        this.notificationManager = notificationManager;
     }
 
     public Order placeOrder(
@@ -140,7 +144,11 @@ public class OrderService {
                     "Assign a driver before sending the order for delivery.");
         }
 
+        // تحديث الحالة بنجاح
         order.setStatus(nextStatus);
+
+        // 3. إرسال الإشعار عبر الـ Observer Pattern حصراً عند نجاح العملية وتجاوز شروط التحقق
+        notificationManager.notifyStatusChanged(order, nextStatus);
     }
 
     public List<Order> getCustomerOrders(User customer) {
