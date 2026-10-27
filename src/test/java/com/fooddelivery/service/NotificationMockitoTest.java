@@ -13,88 +13,179 @@ import org.junit.jupiter.api.Test;
 import com.fooddelivery.domain.Driver;
 import com.fooddelivery.domain.Order;
 import com.fooddelivery.domain.OrderStatus;
+import com.fooddelivery.domain.Restaurant;
 import com.fooddelivery.observer.NotificationManager;
 import com.fooddelivery.persistence.DriverRepository;
 import com.fooddelivery.persistence.OrderRepository;
 import com.fooddelivery.persistence.RestaurantRepository;
 import com.fooddelivery.strategy.DriverSelectionStrategy;
 
-class NotificationMockitoTest {
+public class NotificationMockitoTest {
 
-    private NotificationManager notificationManagerMock;
-    private DriverAssignmentService driverAssignmentService;
+    private NotificationManager notificationManager;
+    private DriverAssignmentService assignmentService;
     private OrderService orderService;
-    private DriverRepository driverRepositoryMock;
-    private OrderRepository orderRepositoryMock;
-    private RestaurantRepository restaurantRepositoryMock;
-    private DriverSelectionStrategy strategyMock;
+
+    private DriverRepository driverRepository;
+    private OrderRepository orderRepository;
+    private RestaurantRepository restaurantRepository;
+    private DriverSelectionStrategy strategy;
 
     @BeforeEach
     void setUp() {
-        notificationManagerMock = mock(NotificationManager.class);
-        driverRepositoryMock = mock(DriverRepository.class);
-        orderRepositoryMock = mock(OrderRepository.class);
-        restaurantRepositoryMock = mock(RestaurantRepository.class);
-        strategyMock = mock(DriverSelectionStrategy.class);
+        notificationManager = mock(NotificationManager.class);
+        driverRepository = mock(DriverRepository.class);
+        orderRepository = mock(OrderRepository.class);
+        restaurantRepository = mock(RestaurantRepository.class);
+        strategy = mock(DriverSelectionStrategy.class);
 
-        driverAssignmentService = new DriverAssignmentService(
-                driverRepositoryMock, orderRepositoryMock, notificationManagerMock);
-        
+        assignmentService = new DriverAssignmentService(
+                driverRepository,
+                orderRepository,
+                notificationManager);
+
         orderService = new OrderService(
-                orderRepositoryMock, restaurantRepositoryMock, notificationManagerMock);
+                orderRepository,
+                restaurantRepository,
+                notificationManager);
     }
 
     @Test
-    void testNotificationFiresOnSuccessfulDriverAssignment() {
+    void notificationFiresOnSuccessfulDriverAssignment() {
         Order order = mock(Order.class);
-        when(order.getId()).thenReturn("order1");
+
+        Restaurant restaurant = new Restaurant(
+                "r1", "Test Restaurant", true, 3, 5);
+
+        Driver driver = new Driver(
+                "d1", "Ahmad", 2, 0, 30);
+
         when(order.getStatus()).thenReturn(OrderStatus.CONFIRMED);
-        when(order.getAssignedDriver()).thenReturn(null);
-        when(orderRepositoryMock.findById("order1")).thenReturn(Optional.of(order));
+        when(order.getRestaurant()).thenReturn(restaurant);
 
-        Driver driver = new Driver("d1", "Ahmad", 2, 0, 10);
-        when(driverRepositoryMock.findAvailable()).thenReturn(List.of(driver));
-        when(strategyMock.selectDriver(any(), anyInt(), anyInt())).thenReturn(driver);
+        when(orderRepository.findById("o1"))
+                .thenReturn(Optional.of(order));
 
-        driverAssignmentService.assignDriver("order1", strategyMock);
+        when(driverRepository.findAvailable())
+                .thenReturn(List.of(driver));
 
-        verify(notificationManagerMock, times(1)).notifyDriverAssigned(eq(order), eq(driver));
+        when(strategy.selectDriver(
+                anyList(), anyDouble(), anyDouble()))
+                .thenReturn(driver);
+
+        Driver selected = assignmentService.assignDriver(
+                "o1", strategy);
+
+        assertSame(driver, selected);
+
+        verify(strategy).selectDriver(
+                anyList(), eq(3.0), eq(5.0));
+
+        var sequence = inOrder(order, notificationManager);
+
+        sequence.verify(order).assignDriver(driver);
+
+        sequence.verify(notificationManager)
+                .notifyDriverAssigned(order, driver);
+
+        verifyNoMoreInteractions(notificationManager);
     }
 
     @Test
-    void testNotificationSuppressedOnFailedDriverAssignment() {
+    void cancelledOrderDoesNotGenerateAssignmentNotification() {
         Order order = mock(Order.class);
+
         when(order.getStatus()).thenReturn(OrderStatus.CANCELLED);
-        when(orderRepositoryMock.findById("order1")).thenReturn(Optional.of(order));
 
-        assertThrows(IllegalStateException.class, () -> {
-            driverAssignmentService.assignDriver("order1", strategyMock);
-        });
+        when(orderRepository.findById("o1"))
+                .thenReturn(Optional.of(order));
 
-        verify(notificationManagerMock, never()).notifyDriverAssigned(any(), any());
+        assertThrows(
+                IllegalStateException.class,
+                () -> assignmentService.assignDriver("o1", strategy));
+
+        verify(order, never()).assignDriver(any());
+        verifyNoInteractions(notificationManager);
     }
 
     @Test
-    void testNotificationFiresOnSuccessfulStatusUpdate() {
+    void noAvailableDriversDoesNotGenerateNotification() {
         Order order = mock(Order.class);
-        when(order.getId()).thenReturn("order1");
-        when(orderRepositoryMock.findById("order1")).thenReturn(Optional.of(order));
 
-        orderService.updateOrderStatus(order, OrderStatus.CONFIRMED);
+        when(order.getStatus()).thenReturn(OrderStatus.CONFIRMED);
 
-        verify(notificationManagerMock).notifyStatusChanged(eq(order), eq(OrderStatus.CONFIRMED));
+        when(orderRepository.findById("o1"))
+                .thenReturn(Optional.of(order));
+
+        when(driverRepository.findAvailable())
+                .thenReturn(List.of());
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> assignmentService.assignDriver("o1", strategy));
+
+        verify(order, never()).assignDriver(any());
+        verifyNoInteractions(notificationManager);
     }
 
     @Test
-    void testNotificationSuppressedOnFailedStatusUpdate() {
+    void notificationFiresAfterSuccessfulStatusUpdate() {
         Order order = mock(Order.class);
-        when(order.getId()).thenReturn("order1");
-        when(orderRepositoryMock.findById("order1")).thenReturn(Optional.of(order));
 
-        assertThrows(IllegalStateException.class, () -> {
-            orderService.updateOrderStatus(order, OrderStatus.OUT_FOR_DELIVERY);
-        });
+        when(order.getId()).thenReturn("o1");
 
-        verify(notificationManagerMock, never()).notifyStatusChanged(any(), any());
+        when(orderRepository.findById("o1"))
+                .thenReturn(Optional.of(order));
+
+        orderService.updateOrderStatus(
+                order, OrderStatus.CONFIRMED);
+
+        var sequence = inOrder(order, notificationManager);
+
+        sequence.verify(order).setStatus(OrderStatus.CONFIRMED);
+
+        sequence.verify(notificationManager)
+                .notifyStatusChanged(order, OrderStatus.CONFIRMED);
+
+        verifyNoMoreInteractions(notificationManager);
+    }
+
+    @Test
+    void deliveryWithoutDriverDoesNotGenerateNotification() {
+        Order order = mock(Order.class);
+
+        when(order.getId()).thenReturn("o1");
+
+        when(orderRepository.findById("o1"))
+                .thenReturn(Optional.of(order));
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> orderService.updateOrderStatus(
+                        order, OrderStatus.OUT_FOR_DELIVERY));
+
+        verify(order, never()).setStatus(any());
+        verifyNoInteractions(notificationManager);
+    }
+
+    @Test
+    void rejectedTransitionDoesNotGenerateNotification() {
+        Order order = mock(Order.class);
+
+        when(order.getId()).thenReturn("o1");
+
+        when(orderRepository.findById("o1"))
+                .thenReturn(Optional.of(order));
+
+        doThrow(new IllegalStateException(
+                "Invalid order status transition."))
+                .when(order).setStatus(OrderStatus.READY);
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> orderService.updateOrderStatus(
+                        order, OrderStatus.READY));
+
+        verifyNoInteractions(notificationManager);
     }
 }

@@ -17,6 +17,7 @@ import com.fooddelivery.domain.User;
 import com.fooddelivery.domain.UserRole;
 import com.fooddelivery.persistence.OrderRepository;
 import com.fooddelivery.persistence.RestaurantRepository;
+import com.fooddelivery.observer.NotificationManager;
 
 public class OrderStatusServiceTest {
 
@@ -44,7 +45,9 @@ public class OrderStatusServiceTest {
                 "customer1", "customer123", UserRole.CUSTOMER);
 
         orderService = new OrderService(
-                orderRepository, restaurantRepository);
+                orderRepository,
+                restaurantRepository,
+                new NotificationManager());
 
         order = orderService.placeOrder(
                 customer,

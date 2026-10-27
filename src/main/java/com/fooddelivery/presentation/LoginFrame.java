@@ -20,6 +20,7 @@ import com.fooddelivery.service.AuthService;
 import com.fooddelivery.service.DriverAssignmentService;
 import com.fooddelivery.service.OrderService;
 import com.fooddelivery.service.RestaurantService;
+import com.fooddelivery.observer.ConsoleOrderObserver;
 
 public class LoginFrame extends JFrame {
 
@@ -189,6 +190,7 @@ public class LoginFrame extends JFrame {
                     new OrderRepository();
 
             NotificationManager notificationManager = new NotificationManager();
+            notificationManager.addObserver(new ConsoleOrderObserver());
 
          
          OrderService orderService = new OrderService(

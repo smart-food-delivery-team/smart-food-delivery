@@ -16,6 +16,7 @@ public class Order {
 
     private OrderStatus status;
     private Driver assignedDriver;
+    private Payment payment;
 
     public Order(
             String id,
@@ -148,6 +149,47 @@ public class Order {
         return assignedDriver;
     }
 
+    public Payment getPayment() {
+        return payment;
+    }
+
+    public PaymentStatus getPaymentStatus() {
+        return payment == null
+                ? PaymentStatus.UNPAID
+                : PaymentStatus.PAID;
+    }
+
+    public void recordPayment(Payment newPayment) {
+        if (newPayment == null) {
+            throw new IllegalArgumentException(
+                    "Payment is required.");
+        }
+
+        if (status == OrderStatus.CANCELLED
+                || status == OrderStatus.DELIVERED) {
+            throw new IllegalStateException(
+                    "Cannot pay for an order in status "
+                            + status + ".");
+        }
+
+        if (payment != null) {
+            throw new IllegalStateException(
+                    "Order has already been paid.");
+        }
+
+        if (!id.equals(newPayment.getOrderId())) {
+            throw new IllegalArgumentException(
+                    "Payment belongs to another order.");
+        }
+
+        if (total.compareTo(newPayment.getAmountDue()) != 0) {
+            throw new IllegalArgumentException(
+                    "Payment amount does not match the order total.");
+        }
+
+        payment = newPayment;
+    }
+
     public void assignDriver(Driver driver) {
         if (driver == null) {
             throw new IllegalArgumentException(
@@ -157,7 +199,6 @@ public class Order {
         if (status == OrderStatus.CANCELLED
                 || status == OrderStatus.DELIVERED
                 || status == OrderStatus.OUT_FOR_DELIVERY) {
-
             throw new IllegalStateException(
                     "Cannot assign a driver to an order in status "
                             + status + ".");
@@ -181,6 +222,11 @@ public class Order {
         if (nextStatus == null) {
             throw new IllegalArgumentException(
                     "Order status is required.");
+        }
+
+        if (nextStatus == OrderStatus.CANCELLED && payment != null) {
+            throw new IllegalStateException(
+                    "Cannot cancel a paid order without a refund.");
         }
 
         boolean allowed;

@@ -2,6 +2,7 @@ package com.fooddelivery.presentation;
 
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
+import java.math.BigDecimal;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -9,9 +10,12 @@ import javax.swing.table.DefaultTableModel;
 import com.fooddelivery.domain.Driver;
 import com.fooddelivery.domain.Order;
 import com.fooddelivery.domain.OrderStatus;
+import com.fooddelivery.domain.Payment;
 import com.fooddelivery.persistence.OrderRepository;
+import com.fooddelivery.service.CashPaymentService;
 import com.fooddelivery.service.DriverAssignmentService;
 import com.fooddelivery.service.OrderService;
+import com.fooddelivery.service.PaymentService;
 import com.fooddelivery.strategy.DriverSelectionStrategy;
 import com.fooddelivery.strategy.FastestDriverStrategy;
 import com.fooddelivery.strategy.NearestDriverStrategy;
@@ -30,6 +34,7 @@ public class ManagerOrdersDialog extends JDialog {
                             "Restaurant",
                             "Status",
                             "Total",
+                            "Payment",
                             "Driver"
                     },
                     0) {
@@ -48,11 +53,26 @@ public class ManagerOrdersDialog extends JDialog {
             DriverAssignmentService assignmentService,
             OrderService orderService) {
 
+        this(
+                owner,
+                orderRepository,
+                assignmentService,
+                orderService,
+                new CashPaymentService(orderRepository));
+    }
+
+    public ManagerOrdersDialog(
+            JFrame owner,
+            OrderRepository orderRepository,
+            DriverAssignmentService assignmentService,
+            OrderService orderService,
+            PaymentService paymentService) {
+
         super(owner, "Manage Orders", true);
 
         this.orderRepository = orderRepository;
 
-        setSize(1000, 450);
+        setSize(1100, 500);
         setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(owner);
 
@@ -130,6 +150,59 @@ public class ManagerOrdersDialog extends JDialog {
             }
         });
 
+        JButton payButton = new JButton("Record Cash Payment");
+
+        payButton.addActionListener(event -> {
+            try {
+                Order order = getSelectedOrder(table);
+
+                String input = JOptionPane.showInputDialog(
+                        this,
+                        "Amount due: "
+                                + order.getTotal().toPlainString()
+                                + "\nEnter cash received:",
+                        "Cash Payment",
+                        JOptionPane.QUESTION_MESSAGE);
+
+                if (input == null) {
+                    return;
+                }
+
+                BigDecimal amountReceived;
+
+                try {
+                    amountReceived = new BigDecimal(input.trim());
+                } catch (NumberFormatException error) {
+                    showError(
+                            "Enter a valid amount, for example 25.00.");
+                    return;
+                }
+
+                Payment payment = paymentService.pay(
+                        order.getId(), amountReceived);
+
+                refreshTable();
+
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Payment recorded successfully!"
+                                + "\nPayment ID: " + payment.getId()
+                                + "\nAmount due: "
+                                + payment.getAmountDue().toPlainString()
+                                + "\nCash received: "
+                                + payment.getAmountReceived().toPlainString()
+                                + "\nChange: "
+                                + payment.getChange().toPlainString(),
+                        "Payment Receipt",
+                        JOptionPane.INFORMATION_MESSAGE);
+
+            } catch (IllegalArgumentException
+                    | IllegalStateException error) {
+
+                showError(error.getMessage());
+            }
+        });
+
         JButton refreshButton = new JButton("Refresh");
         refreshButton.addActionListener(event -> refreshTable());
 
@@ -146,15 +219,19 @@ public class ManagerOrdersDialog extends JDialog {
         statusPanel.add(statusBox);
         statusPanel.add(updateButton);
 
+        JPanel paymentPanel = new JPanel();
+        paymentPanel.add(payButton);
+
         JPanel navigationPanel = new JPanel();
         navigationPanel.add(refreshButton);
         navigationPanel.add(closeButton);
 
         JPanel controlsPanel =
-                new JPanel(new GridLayout(3, 1, 5, 5));
+                new JPanel(new GridLayout(4, 1, 5, 5));
 
         controlsPanel.add(assignmentPanel);
         controlsPanel.add(statusPanel);
+        controlsPanel.add(paymentPanel);
         controlsPanel.add(navigationPanel);
 
         JPanel mainPanel = new JPanel(new BorderLayout(10, 10));
@@ -199,6 +276,7 @@ public class ManagerOrdersDialog extends JDialog {
                     order.getRestaurant().getName(),
                     order.getStatus(),
                     order.getTotal().toPlainString(),
+                    order.getPaymentStatus(),
                     driver == null ? "Not assigned" : driver.getName()
             });
         }

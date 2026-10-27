@@ -20,6 +20,7 @@ import com.fooddelivery.persistence.DriverRepository;
 import com.fooddelivery.persistence.OrderRepository;
 import com.fooddelivery.strategy.FastestDriverStrategy;
 import com.fooddelivery.strategy.NearestDriverStrategy;
+import com.fooddelivery.observer.NotificationManager;
 
 public class DriverAssignmentServiceTest {
 
@@ -41,7 +42,9 @@ public class DriverAssignmentServiceTest {
         orderRepository = new OrderRepository();
 
         assignmentService = new DriverAssignmentService(
-                driverRepository, orderRepository, null);
+                driverRepository,
+                orderRepository,
+                new NotificationManager());
 
         restaurant = new Restaurant(
                 "r1", "Pizza Palace", true, 0, 0);
