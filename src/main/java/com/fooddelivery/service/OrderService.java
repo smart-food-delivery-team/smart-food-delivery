@@ -13,17 +13,21 @@ import com.fooddelivery.domain.UserRole;
 import com.fooddelivery.observer.NotificationManager;
 import com.fooddelivery.persistence.OrderRepository;
 import com.fooddelivery.persistence.RestaurantRepository;
+import com.fooddelivery.strategy.DeliveryFeeStrategy;
+import com.fooddelivery.strategy.DistanceBasedDeliveryFeeStrategy;
+import com.fooddelivery.strategy.PricingStrategy;
+import com.fooddelivery.strategy.RegularPricingStrategy;
 
 public class OrderService {
 
     private final OrderRepository orderRepository;
     private final RestaurantRepository restaurantRepository;
-    private final NotificationManager notificationManager; // 1. إضافة مدير الإشعارات
+    private final NotificationManager notificationManager;
 
     public OrderService(
             OrderRepository orderRepository,
             RestaurantRepository restaurantRepository,
-            NotificationManager notificationManager) { // 2. حقنه عبر الـ Constructor
+            NotificationManager notificationManager) {
 
         if (orderRepository == null || restaurantRepository == null || notificationManager == null) {
             throw new IllegalArgumentException(
@@ -84,13 +88,21 @@ public class OrderService {
                     "Delivery address is out of the restaurant's allowed zones.");
         }
 
+        double distanceKm = calculateDistanceForZone(zone);
+
+        DeliveryFeeStrategy deliveryFeeStrategy = new DistanceBasedDeliveryFeeStrategy();
+        PricingStrategy pricingStrategy = new RegularPricingStrategy();
+
         Order order = new Order(
                 UUID.randomUUID().toString(),
                 customer,
                 restaurant,
                 items,
                 zone,
-                address);
+                address,
+                distanceKm,
+                deliveryFeeStrategy,
+                pricingStrategy);
 
         double configuredMinimum = restaurant.getMinOrderAmount();
 
@@ -115,10 +127,27 @@ public class OrderService {
         return order;
     }
 
+    // دالة مساعدة لتحديد المسافة التجريبية بناءً على المنطقة
+    private double calculateDistanceForZone(String zone) {
+        if (zone == null) return 2.0;
+        switch (zone.toLowerCase()) {
+            case "center":
+            case "downtown":
+                return 2.0; 
+            case "suburbs":
+                return 5.0;  
+            case "outskirts":
+            case "remote":
+                return 8.0; 
+            default:
+                return 3.0;
+        }
+    }
+
     public void confirmOrder(Order order) {
         updateOrderStatus(order, OrderStatus.CONFIRMED);
     }
-
+    
     public void startPreparing(Order order) {
         updateOrderStatus(order, OrderStatus.PREPARING);
     }
@@ -147,7 +176,6 @@ public class OrderService {
         // تحديث الحالة بنجاح
         order.setStatus(nextStatus);
 
-        // 3. إرسال الإشعار عبر الـ Observer Pattern حصراً عند نجاح العملية وتجاوز شروط التحقق
         notificationManager.notifyStatusChanged(order, nextStatus);
     }
 
@@ -161,6 +189,14 @@ public class OrderService {
         return orderRepository.findByCustomerUsername(
                 customer.getUsername());
     }
+    public Order placeOrderDirectly1(Order order) {
+        if (order == null) {
+            throw new IllegalArgumentException("Order is required.");
+        }
+        orderRepository.add(order);
+        return order;
+    }
+
 
     private void requireSavedOrder(Order order) {
         if (order == null) {
@@ -177,4 +213,13 @@ public class OrderService {
                     "Order must be the instance stored in the repository.");
         }
     }
+
+	public void placeOrderDirectly(Order order) {
+		if (order == null) {
+	        throw new IllegalArgumentException("Order is required.");
+	    }
+	    orderRepository.add(order);
+
+		
+	}
 }
