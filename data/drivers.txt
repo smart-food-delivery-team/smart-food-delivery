@@ -1,5 +1,5 @@
 #Smart Food Delivery - Drivers
-#Thu Nov 05 18:19:29 EET 2026
+#Thu Nov 05 22:17:01 EET 2026
 driver.0.id=d1
 driver.0.maxDistance=5.0
 driver.0.maxItems=6
@@ -23,7 +23,7 @@ driver.2.maxDistance=50.0
 driver.2.maxItems=40
 driver.2.name=Ali
 driver.2.speed=50.0
-driver.2.status=AVAILABLE
+driver.2.status=BUSY
 driver.2.type=CAR
 driver.2.x=8.0
 driver.2.y=0.0

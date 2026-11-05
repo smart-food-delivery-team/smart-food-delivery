@@ -1,5 +1,5 @@
 #Smart Food Delivery - Orders
-#Thu Nov 05 18:19:29 EET 2026
+#Thu Nov 05 22:17:01 EET 2026
 format.version=1
 order.0.address=ss
 order.0.customer=customer1
@@ -35,4 +35,24 @@ order.1.subtotal=31.5
 order.1.total=36.50
 order.1.type=STANDARD
 order.1.zone=Downtown
-order.count=2
+order.2.address=ss
+order.2.customer=customer1
+order.2.deliveryFee=5.0
+order.2.distance=2.0
+order.2.driver=d3
+order.2.id=c4d77e06-641f-45b3-af0c-23ccf6c7d500
+order.2.item.0.menuId=m1
+order.2.item.0.quantity=3
+order.2.item.0.unitPrice=10.5
+order.2.item.1.menuId=m2
+order.2.item.1.quantity=1
+order.2.item.1.unitPrice=12.5
+order.2.item.count=2
+order.2.payment.present=false
+order.2.restaurant=1
+order.2.status=CONFIRMED
+order.2.subtotal=44.0
+order.2.total=44.00
+order.2.type=STANDARD
+order.2.zone=Downtown
+order.count=3

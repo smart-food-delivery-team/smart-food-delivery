@@ -11,12 +11,18 @@ public class ConsoleOrderObserver implements OrderObserver {
             Order order,
             OrderStatus newStatus) {
 
-        System.out.println(
-                "[Order Notification]"
-                        + " Customer: "
-                        + order.getCustomer().getUsername()
-                        + " | Order: " + order.getId()
-                        + " | Status: " + newStatus);
+        String message =
+                "Order: " + order.getId()
+                        + " | Status: " + newStatus;
+
+        notifyCustomer(order, message);
+        notifyRestaurant(order, message);
+
+        Driver driver = order.getAssignedDriver();
+
+        if (driver != null) {
+            notifyDriver(driver, message);
+        }
     }
 
     @Override
@@ -24,11 +30,46 @@ public class ConsoleOrderObserver implements OrderObserver {
             Order order,
             Driver driver) {
 
+        String message =
+                "Order: " + order.getId()
+                        + " | Assigned driver: "
+                        + driver.getName();
+
+        notifyCustomer(order, message);
+        notifyRestaurant(order, message);
+        notifyDriver(driver, message);
+    }
+
+    private void notifyCustomer(
+            Order order,
+            String message) {
+
+        System.out.println(
+                "[Customer Notification]"
+                        + " To: "
+                        + order.getCustomer().getUsername()
+                        + " | " + message);
+    }
+
+    private void notifyRestaurant(
+            Order order,
+            String message) {
+
+        System.out.println(
+                "[Restaurant Notification]"
+                        + " To: "
+                        + order.getRestaurant().getName()
+                        + " | " + message);
+    }
+
+    private void notifyDriver(
+            Driver driver,
+            String message) {
+
         System.out.println(
                 "[Driver Notification]"
-                        + " Customer: "
-                        + order.getCustomer().getUsername()
-                        + " | Order: " + order.getId()
-                        + " | Driver: " + driver.getName());
+                        + " To: "
+                        + driver.getName()
+                        + " | " + message);
     }
 }
