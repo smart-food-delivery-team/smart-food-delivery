@@ -23,7 +23,10 @@ public class CashPaymentService implements PaymentService {
     }
 
     @Override
-    public Payment pay(String orderId, BigDecimal amountReceived) {
+    public Payment pay(
+            String orderId,
+            BigDecimal amountReceived) {
+
         if (orderId == null || orderId.isBlank()) {
             throw new IllegalArgumentException(
                     "Order ID is required.");
@@ -35,6 +38,7 @@ public class CashPaymentService implements PaymentService {
 
         if (order.getStatus() == OrderStatus.CANCELLED
                 || order.getStatus() == OrderStatus.DELIVERED) {
+
             throw new IllegalStateException(
                     "Cannot pay for an order in status "
                             + order.getStatus() + ".");
@@ -52,6 +56,8 @@ public class CashPaymentService implements PaymentService {
                 amountReceived);
 
         order.recordPayment(payment);
+
+        orderRepository.save();
 
         return payment;
     }

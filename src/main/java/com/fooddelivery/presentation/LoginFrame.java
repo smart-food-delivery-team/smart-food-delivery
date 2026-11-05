@@ -2,7 +2,11 @@ package com.fooddelivery.presentation;
 
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
 import java.util.Arrays;
+import java.util.Map;
 
 import javax.swing.*;
 
@@ -15,6 +19,7 @@ import com.fooddelivery.domain.Restaurant;
 import com.fooddelivery.domain.User;
 import com.fooddelivery.domain.UserRole;
 import com.fooddelivery.observer.ConsoleOrderObserver;
+import com.fooddelivery.observer.EmailOrderObserver;
 import com.fooddelivery.observer.NotificationManager;
 import com.fooddelivery.persistence.DriverRepository;
 import com.fooddelivery.persistence.OrderRepository;
@@ -22,8 +27,10 @@ import com.fooddelivery.persistence.RestaurantRepository;
 import com.fooddelivery.persistence.UserRepository;
 import com.fooddelivery.service.AuthService;
 import com.fooddelivery.service.DriverAssignmentService;
+import com.fooddelivery.service.EmailService;
 import com.fooddelivery.service.OrderService;
 import com.fooddelivery.service.RestaurantService;
+import com.fooddelivery.service.SmtpEmailService;
 
 public class LoginFrame extends JFrame {
 
@@ -36,7 +43,9 @@ public class LoginFrame extends JFrame {
     private final DriverAssignmentService assignmentService;
 
     private final JTextField usernameField = new JTextField();
-    private final JPasswordField passwordField = new JPasswordField();
+
+    private final JPasswordField passwordField =
+            new JPasswordField();
 
     public LoginFrame(
             AuthService authService,
@@ -118,7 +127,6 @@ public class LoginFrame extends JFrame {
 
     private void addManagerMenu(HomeFrame homeFrame) {
         JMenuBar menuBar = new JMenuBar();
-
         JMenu ordersMenu = new JMenu("Orders");
 
         JMenuItem manageOrdersItem =
@@ -142,120 +150,234 @@ public class LoginFrame extends JFrame {
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
-            UserRepository userRepository =
-                    new UserRepository();
+            try {
+                startApplication();
 
-            userRepository.add(new User(
-                    "customer1",
-                    "customer123",
-                    UserRole.CUSTOMER));
+            } catch (RuntimeException error) {
+                error.printStackTrace();
 
-            userRepository.add(new User(
-                    "manager1",
-                    "manager123",
-                    UserRole.MANAGER));
-
-            AuthService authService =
-                    new AuthService(userRepository);
-
-            RestaurantRepository restaurantRepository =
-                    new RestaurantRepository();
-
-            Restaurant pizzaRestaurant = new Restaurant(
-                    "1", "Pizza Palace", true, 0, 0);
-
-            pizzaRestaurant.addMenuItem(new MenuItem(
-                    "m1", "Margherita Pizza", 10.5, true));
-
-            pizzaRestaurant.addMenuItem(new MenuItem(
-                    "m2", "Pepperoni Pizza", 12.5, true));
-
-            pizzaRestaurant.addMenuItem(new MenuItem(
-                    "m3", "Out of Stock Pizza", 15.0, false));
-
-            Restaurant burgerRestaurant = new Restaurant(
-                    "2", "Burger Club", true, 6, 0);
-
-            burgerRestaurant.addMenuItem(new MenuItem(
-                    "m4", "Cheese Burger", 8.0, true));
-
-            burgerRestaurant.addMenuItem(new MenuItem(
-                    "m5", "Fries", 3.0, true));
-
-            Restaurant closedRestaurant = new Restaurant(
-                    "3", "Closed Diner", false, 10, 10);
-
-            restaurantRepository.add(pizzaRestaurant);
-            restaurantRepository.add(burgerRestaurant);
-            restaurantRepository.add(closedRestaurant);
-
-            RestaurantService restaurantService =
-                    new RestaurantService(restaurantRepository);
-
-            OrderRepository orderRepository =
-                    new OrderRepository();
-
-            NotificationManager notificationManager =
-                    new NotificationManager();
-
-            notificationManager.addObserver(
-                    new ConsoleOrderObserver());
-
-            OrderService orderService = new OrderService(
-                    orderRepository,
-                    restaurantRepository,
-                    notificationManager);
-
-            DriverRepository driverRepository =
-                    new DriverRepository();
-
-            driverRepository.add(new BicycleDriver(
-                    "d1",
-                    "Ahmad",
-                    2, 0,
-                    15,
-                    5,
-                    6));
-
-            driverRepository.add(new MotorcycleDriver(
-                    "d2",
-                    "Omar",
-                    4, 0,
-                    40,
-                    15,
-                    12));
-
-            driverRepository.add(new CarDriver(
-                    "d3",
-                    "Ali",
-                    8, 0,
-                    50,
-                    50,
-                    40));
-
-            driverRepository.add(new ElectricVehicleDriver(
-                    "d4",
-                    "Sami",
-                    1, 0,
-                    45,
-                    50,
-                    30,
-                    1));
-
-            DriverAssignmentService assignmentService =
-                    new DriverAssignmentService(
-                            driverRepository,
-                            orderRepository,
-                            notificationManager);
-
-            LoginFrame frame = new LoginFrame(
-                    authService,
-                    restaurantService,
-                    orderService,
-                    orderRepository,
-                    assignmentService);
-
-            frame.setVisible(true);
+                JOptionPane.showMessageDialog(
+                        null,
+                        "Could not start the application.\n"
+                                + error.getMessage()
+                                + "\nCheck the Console for details.",
+                        "Startup Failed",
+                        JOptionPane.ERROR_MESSAGE);
+            }
         });
+    }
+
+    private static void startApplication() {
+        NotificationManager notificationManager =
+                createNotificationManager();
+
+        Path dataDirectory = Path.of("data").toAbsolutePath();
+
+        Path usersFile = dataDirectory.resolve("users.txt");
+
+        Path restaurantsFile =
+                dataDirectory.resolve("restaurants.txt");
+
+        Path driversFile = dataDirectory.resolve("drivers.txt");
+        Path ordersFile = dataDirectory.resolve("orders.txt");
+
+        boolean createUsers = Files.notExists(usersFile);
+
+        boolean createRestaurants =
+                Files.notExists(restaurantsFile);
+
+        boolean createDrivers = Files.notExists(driversFile);
+
+        UserRepository userRepository =
+                new UserRepository(usersFile);
+
+        if (createUsers) {
+            addInitialUsers(userRepository);
+        }
+
+        RestaurantRepository restaurantRepository =
+                new RestaurantRepository(restaurantsFile);
+
+        if (createRestaurants) {
+            addInitialRestaurants(restaurantRepository);
+        }
+
+        DriverRepository driverRepository =
+                new DriverRepository(driversFile);
+
+        if (createDrivers) {
+            addInitialDrivers(driverRepository);
+        }
+
+        OrderRepository orderRepository = new OrderRepository(
+                ordersFile,
+                userRepository,
+                restaurantRepository,
+                driverRepository);
+
+        if (Files.notExists(ordersFile)) {
+            orderRepository.save();
+        }
+
+        driverRepository.save();
+
+        AuthService authService =
+                new AuthService(userRepository);
+
+        RestaurantService restaurantService =
+                new RestaurantService(restaurantRepository);
+
+        OrderService orderService = new OrderService(
+                orderRepository,
+                restaurantRepository,
+                notificationManager,
+                Clock.systemDefaultZone(),
+                driverRepository);
+
+        DriverAssignmentService assignmentService =
+                new DriverAssignmentService(
+                        driverRepository,
+                        orderRepository,
+                        notificationManager);
+
+        System.out.println(
+                "Data folder: " + dataDirectory);
+
+        System.out.println(
+                "Email notifications configured for customer1.");
+
+        LoginFrame frame = new LoginFrame(
+                authService,
+                restaurantService,
+                orderService,
+                orderRepository,
+                assignmentService);
+
+        frame.setVisible(true);
+    }
+
+    private static NotificationManager createNotificationManager() {
+        String username = requiredEnvironment("MAIL_USERNAME");
+
+        String appPassword =
+                requiredEnvironment("MAIL_APP_PASSWORD")
+                        .replace(" ", "");
+
+        String customerEmail =
+                requiredEnvironment("CUSTOMER_EMAIL");
+
+        EmailService emailService = new SmtpEmailService(
+                "smtp.gmail.com",
+                587,
+                username,
+                appPassword);
+
+        NotificationManager notificationManager =
+                new NotificationManager();
+
+        notificationManager.addObserver(
+                new ConsoleOrderObserver());
+
+        notificationManager.addObserver(
+                new EmailOrderObserver(
+                        emailService,
+                        Map.of("customer1", customerEmail)));
+
+        return notificationManager;
+    }
+
+    private static String requiredEnvironment(String name) {
+        String value = System.getenv(name);
+
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException(
+                    "Missing environment variable: " + name
+                            + ". Add it in Eclipse Run Configurations.");
+        }
+
+        return value.trim();
+    }
+
+    private static void addInitialUsers(
+            UserRepository repository) {
+
+        repository.add(new User(
+                "customer1",
+                "customer123",
+                UserRole.CUSTOMER));
+
+        repository.add(new User(
+                "manager1",
+                "manager123",
+                UserRole.MANAGER));
+    }
+
+    private static void addInitialRestaurants(
+            RestaurantRepository repository) {
+
+        Restaurant pizzaRestaurant = new Restaurant(
+                "1", "Pizza Palace", true, 0, 0);
+
+        pizzaRestaurant.addMenuItem(new MenuItem(
+                "m1", "Margherita Pizza", 10.5, true));
+
+        pizzaRestaurant.addMenuItem(new MenuItem(
+                "m2", "Pepperoni Pizza", 12.5, true));
+
+        pizzaRestaurant.addMenuItem(new MenuItem(
+                "m3", "Out of Stock Pizza", 15.0, false));
+
+        Restaurant burgerRestaurant = new Restaurant(
+                "2", "Burger Club", true, 6, 0);
+
+        burgerRestaurant.addMenuItem(new MenuItem(
+                "m4", "Cheese Burger", 8.0, true));
+
+        burgerRestaurant.addMenuItem(new MenuItem(
+                "m5", "Fries", 3.0, true));
+
+        Restaurant closedRestaurant = new Restaurant(
+                "3", "Closed Diner", false, 10, 10);
+
+        repository.add(pizzaRestaurant);
+        repository.add(burgerRestaurant);
+        repository.add(closedRestaurant);
+    }
+
+    private static void addInitialDrivers(
+            DriverRepository repository) {
+
+        repository.add(new BicycleDriver(
+                "d1",
+                "Ahmad",
+                2, 0,
+                15,
+                5,
+                6));
+
+        repository.add(new MotorcycleDriver(
+                "d2",
+                "Omar",
+                4, 0,
+                40,
+                15,
+                12));
+
+        repository.add(new CarDriver(
+                "d3",
+                "Ali",
+                8, 0,
+                50,
+                50,
+                40));
+
+        repository.add(new ElectricVehicleDriver(
+                "d4",
+                "Sami",
+                1, 0,
+                45,
+                50,
+                30,
+                1));
     }
 }

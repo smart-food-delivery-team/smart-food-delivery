@@ -3,6 +3,9 @@ package com.fooddelivery.service;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -22,6 +25,7 @@ import com.fooddelivery.persistence.RestaurantRepository;
 public class OrderServiceTest {
 
     private OrderRepository orderRepository;
+    private RestaurantRepository restaurantRepository;
     private OrderService orderService;
 
     private User customer;
@@ -31,25 +35,33 @@ public class OrderServiceTest {
     @BeforeEach
     void setUp() {
         orderRepository = new OrderRepository();
-
-        RestaurantRepository restaurantRepository =
-                new RestaurantRepository();
+        restaurantRepository = new RestaurantRepository();
 
         restaurant = new Restaurant(
                 "r1", "Pizza Palace", true);
 
         pizza = new MenuItem("m1", "Pizza", 10.5, true);
         restaurant.addMenuItem(pizza);
-
         restaurantRepository.add(restaurant);
 
         customer = new User(
-                "customer1", "customer123", UserRole.CUSTOMER);
+                "customer1",
+                "customer123",
+                UserRole.CUSTOMER);
+
+        useTime("2026-11-05T10:00:00Z");
+    }
+
+    private void useTime(String instant) {
+        Clock clock = Clock.fixed(
+                Instant.parse(instant),
+                ZoneOffset.UTC);
 
         orderService = new OrderService(
                 orderRepository,
                 restaurantRepository,
-                new NotificationManager());
+                new NotificationManager(),
+                clock);
     }
 
     private Order placeValidOrder(User owner) {
@@ -61,7 +73,10 @@ public class OrderServiceTest {
                 "Main Street, Building 12");
     }
 
-    private void assertAmount(String expected, BigDecimal actual) {
+    private void assertAmount(
+            String expected,
+            BigDecimal actual) {
+
         assertEquals(
                 0,
                 new BigDecimal(expected).compareTo(actual));
@@ -80,9 +95,56 @@ public class OrderServiceTest {
 
         assertSame(
                 order,
-                orderRepository.findById(order.getId()).orElseThrow());
+                orderRepository.findById(order.getId())
+                        .orElseThrow());
 
         assertEquals(1, orderRepository.findAll().size());
+    }
+
+    @Test
+    void qualifyingOrderReceivesAutomaticDiscount() {
+        Order order = orderService.placeOrder(
+                customer,
+                "r1",
+                List.of(new OrderItem(pizza, 3)),
+                "Downtown",
+                "Main Street, Building 12");
+
+        assertAmount("31.50", order.getSubtotal());
+        assertAmount("5.00", order.getDeliveryFee());
+        assertAmount("31.50", order.getTotal());
+
+        assertSame(
+                order,
+                orderRepository.findById(order.getId())
+                        .orElseThrow());
+    }
+
+    @Test
+    void peakSurchargeIsAppliedAutomatically() {
+        useTime("2026-11-05T19:00:00Z");
+
+        Order order = placeValidOrder(customer);
+
+        assertAmount("21.00", order.getSubtotal());
+        assertAmount("5.00", order.getDeliveryFee());
+        assertAmount("31.00", order.getTotal());
+    }
+
+    @Test
+    void automaticDiscountAndPeakSurchargeApplyTogether() {
+        useTime("2026-11-05T19:00:00Z");
+
+        Order order = orderService.placeOrder(
+                customer,
+                "r1",
+                List.of(new OrderItem(pizza, 3)),
+                "Downtown",
+                "Main Street, Building 12");
+
+        assertAmount("31.50", order.getSubtotal());
+        assertAmount("5.00", order.getDeliveryFee());
+        assertAmount("36.50", order.getTotal());
     }
 
     @Test
@@ -139,7 +201,9 @@ public class OrderServiceTest {
     @Test
     void customerOnlyGetsTheirOwnOrders() {
         User otherCustomer = new User(
-                "customer2", "password123", UserRole.CUSTOMER);
+                "customer2",
+                "password123",
+                UserRole.CUSTOMER);
 
         Order firstOrder = placeValidOrder(customer);
         placeValidOrder(otherCustomer);
@@ -160,7 +224,9 @@ public class OrderServiceTest {
     @Test
     void managerCannotPlaceOrder() {
         User manager = new User(
-                "manager1", "manager123", UserRole.MANAGER);
+                "manager1",
+                "manager123",
+                UserRole.MANAGER);
 
         IllegalArgumentException error = assertThrows(
                 IllegalArgumentException.class,
@@ -202,8 +268,6 @@ public class OrderServiceTest {
 
     @Test
     void orderBelowMinimumIsRejectedEvenWithDeliveryFee() {
-        // Food = 10.50, delivery = 5.00, total = 15.50.
-        // Food alone is below the restaurant minimum of 15.00.
         IllegalArgumentException error = assertThrows(
                 IllegalArgumentException.class,
                 () -> orderService.placeOrder(
@@ -252,7 +316,8 @@ public class OrderServiceTest {
         assertEquals(
                 OrderStatus.CANCELLED,
                 orderRepository.findById(order.getId())
-                        .orElseThrow().getStatus());
+                        .orElseThrow()
+                        .getStatus());
     }
 
     @Test
@@ -308,7 +373,8 @@ public class OrderServiceTest {
                 () -> orderService.cancelOrder(unsavedOrder));
 
         assertEquals(
-                OrderStatus.PENDING, unsavedOrder.getStatus());
+                OrderStatus.PENDING,
+                unsavedOrder.getStatus());
     }
 
     @Test
@@ -323,7 +389,8 @@ public class OrderServiceTest {
 
         assertSame(
                 order,
-                orderRepository.findById(order.getId()).orElseThrow());
+                orderRepository.findById(order.getId())
+                        .orElseThrow());
     }
 
     @Test

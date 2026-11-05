@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
@@ -12,6 +13,7 @@ import java.util.List;
 
 import javax.swing.*;
 
+import com.fooddelivery.domain.ExpressOrder;
 import com.fooddelivery.domain.MenuItem;
 import com.fooddelivery.domain.Order;
 import com.fooddelivery.domain.OrderItem;
@@ -21,6 +23,7 @@ import com.fooddelivery.domain.ScheduledOrder;
 import com.fooddelivery.domain.User;
 import com.fooddelivery.service.OrderService;
 import com.fooddelivery.service.RestaurantService;
+import com.fooddelivery.strategy.AutomaticPricingStrategy;
 import com.fooddelivery.strategy.DeliveryFeeStrategy;
 import com.fooddelivery.strategy.DistanceBasedDeliveryFeeStrategy;
 import com.fooddelivery.strategy.PricingStrategy;
@@ -41,6 +44,11 @@ public class OrderFrame extends JDialog {
     private final DeliveryFeeStrategy deliveryStrategy =
             new DistanceBasedDeliveryFeeStrategy();
 
+    private final PricingStrategy discountStrategy =
+            new PricingStrategy.DiscountPricingStrategy(
+                    new BigDecimal("5.00"),
+                    new BigDecimal("30.00"));
+
     private final List<OrderItem> cart = new ArrayList<>();
 
     private final DefaultListModel<String> cartModel =
@@ -51,17 +59,12 @@ public class OrderFrame extends JDialog {
     private final JComboBox<OrderType> typeBox =
             new JComboBox<>(OrderType.values());
 
-    private final JComboBox<String> pricingBox =
-            new JComboBox<>(new String[] {
-                    "Regular Pricing",
-                    "Discount (-5.00 when food subtotal >= 30.00)"
-            });
-
-    private final JTextField scheduleField =
-            new JTextField();
+    private final JTextField scheduleField = new JTextField();
 
     private final JLabel subtotalLabel = new JLabel();
+    private final JLabel discountLabel = new JLabel();
     private final JLabel deliveryFeeLabel = new JLabel();
+    private final JLabel peakFeeLabel = new JLabel();
     private final JLabel expressFeeLabel = new JLabel();
     private final JLabel totalLabel = new JLabel();
 
@@ -77,12 +80,11 @@ public class OrderFrame extends JDialog {
         this.orderService = orderService;
 
         setTitle("New Order - " + restaurant.getName());
-        setSize(850, 700);
+        setSize(850, 750);
         setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(owner);
 
         JPanel mainPanel = new JPanel(new BorderLayout(12, 12));
-
         mainPanel.setBorder(
                 BorderFactory.createEmptyBorder(15, 15, 15, 15));
 
@@ -107,7 +109,6 @@ public class OrderFrame extends JDialog {
         selectionPanel.add(new JLabel("Item"));
         selectionPanel.add(new JLabel("Quantity"));
         selectionPanel.add(new JLabel());
-
         selectionPanel.add(itemBox);
         selectionPanel.add(quantitySpinner);
         selectionPanel.add(addButton);
@@ -115,12 +116,10 @@ public class OrderFrame extends JDialog {
         mainPanel.add(selectionPanel, BorderLayout.NORTH);
 
         JList<String> cartList = new JList<>(cartModel);
-
         cartList.setSelectionMode(
                 ListSelectionModel.SINGLE_SELECTION);
 
         JScrollPane cartScroll = new JScrollPane(cartList);
-
         cartScroll.setBorder(
                 BorderFactory.createTitledBorder("Shopping Cart"));
 
@@ -137,7 +136,7 @@ public class OrderFrame extends JDialog {
                 LocalDateTime.now().plusHours(2).format(DATE_FORMAT));
 
         JPanel informationPanel =
-                new JPanel(new GridLayout(5, 2, 8, 8));
+                new JPanel(new GridLayout(4, 2, 8, 8));
 
         informationPanel.setBorder(
                 BorderFactory.createTitledBorder(
@@ -152,22 +151,21 @@ public class OrderFrame extends JDialog {
         informationPanel.add(new JLabel("Order Type:"));
         informationPanel.add(typeBox);
 
-        informationPanel.add(new JLabel("Standard Order Pricing:"));
-        informationPanel.add(pricingBox);
-
         informationPanel.add(
                 new JLabel("Scheduled Time (yyyy-MM-dd HH:mm):"));
-
         informationPanel.add(scheduleField);
 
         JPanel billingPanel =
-                new JPanel(new GridLayout(4, 1, 5, 5));
+                new JPanel(new GridLayout(6, 1, 5, 5));
 
         billingPanel.setBorder(
-                BorderFactory.createTitledBorder("Billing Details"));
+                BorderFactory.createTitledBorder(
+                        "Estimated Bill - Automatic Pricing"));
 
         billingPanel.add(subtotalLabel);
+        billingPanel.add(discountLabel);
         billingPanel.add(deliveryFeeLabel);
+        billingPanel.add(peakFeeLabel);
         billingPanel.add(expressFeeLabel);
         billingPanel.add(totalLabel);
 
@@ -176,10 +174,12 @@ public class OrderFrame extends JDialog {
         detailsPanel.add(billingPanel, BorderLayout.SOUTH);
 
         JButton removeButton = new JButton("Remove Selected");
+        JButton refreshButton = new JButton("Refresh Price");
         JButton placeButton = new JButton("Place Order");
 
         JPanel buttonsPanel = new JPanel();
         buttonsPanel.add(removeButton);
+        buttonsPanel.add(refreshButton);
         buttonsPanel.add(placeButton);
 
         JPanel bottomPanel = new JPanel(new BorderLayout(10, 10));
@@ -203,7 +203,6 @@ public class OrderFrame extends JDialog {
                         ((Number) quantitySpinner.getValue()).intValue();
 
                 cart.add(new OrderItem(menu.get(index), quantity));
-
                 refreshCart();
 
             } catch (java.text.ParseException error) {
@@ -226,8 +225,8 @@ public class OrderFrame extends JDialog {
             refreshCart();
         });
 
+        refreshButton.addActionListener(event -> refreshCart());
         zoneBox.addActionListener(event -> refreshCart());
-        pricingBox.addActionListener(event -> refreshCart());
 
         typeBox.addActionListener(event -> {
             updateControls();
@@ -280,44 +279,11 @@ public class OrderFrame extends JDialog {
                                 restaurant.getId(),
                                 cart,
                                 zone,
-                                addressField.getText(),
-                                orderService.calculateDistanceForZone(zone),
-                                deliveryStrategy,
-                                selectedPricingStrategy());
+                                addressField.getText());
                         break;
                 }
 
-                String message =
-                        "Order created successfully!"
-                                + "\nOrder ID: " + order.getId()
-                                + "\nType: " + order.getOrderType()
-                                + "\nStatus: " + order.getStatus()
-                                + "\nSubtotal: "
-                                + order.getSubtotal().toPlainString()
-                                + "\nDelivery Fee: "
-                                + order.getDeliveryFee().toPlainString()
-                                + "\nExpress Fee: "
-                                + (type == OrderType.EXPRESS
-                                        ? EXPRESS_FEE.toPlainString()
-                                        : "0.00")
-                                + "\nFinal Total: "
-                                + order.getTotal().toPlainString()
-                                + "\nZone: " + order.getDeliveryZone()
-                                + "\nAddress: "
-                                + order.getDeliveryAddress();
-
-                if (order instanceof ScheduledOrder scheduledOrder) {
-                    message += "\nScheduled Time: "
-                            + scheduledOrder.getScheduledDeliveryTime()
-                                    .format(DATE_FORMAT);
-                }
-
-                JOptionPane.showMessageDialog(
-                        this,
-                        message,
-                        "Order Created",
-                        JOptionPane.INFORMATION_MESSAGE);
-
+                showCreatedOrder(order);
                 dispose();
 
             } catch (DateTimeParseException error) {
@@ -326,7 +292,6 @@ public class OrderFrame extends JDialog {
 
             } catch (IllegalArgumentException
                     | IllegalStateException error) {
-
                 showError(error.getMessage());
             }
         });
@@ -340,27 +305,12 @@ public class OrderFrame extends JDialog {
     private void updateControls() {
         OrderType type = (OrderType) typeBox.getSelectedItem();
 
-        pricingBox.setEnabled(type == OrderType.STANDARD);
         scheduleField.setEnabled(type == OrderType.SCHEDULED);
     }
 
-    private PricingStrategy selectedPricingStrategy() {
-        OrderType type = (OrderType) typeBox.getSelectedItem();
-
-        if (type == OrderType.EXPRESS) {
-            return new PricingStrategy.FastDeliveryPricingStrategy(
-                    EXPRESS_FEE);
-        }
-
-        if (type == OrderType.STANDARD
-                && pricingBox.getSelectedIndex() == 1) {
-
-            return new PricingStrategy.DiscountPricingStrategy(
-                    new BigDecimal("5.00"),
-                    new BigDecimal("30.00"));
-        }
-
-        return new PricingStrategy.RegularPricingStrategy();
+    private BigDecimal discountedSubtotal(BigDecimal subtotal) {
+        return discountStrategy.applyPricing(
+                subtotal, BigDecimal.ZERO);
     }
 
     private void refreshCart() {
@@ -378,22 +328,38 @@ public class OrderFrame extends JDialog {
             subtotal = subtotal.add(item.getSubtotal());
         }
 
-        subtotalLabel.setText(
-                "Subtotal: " + subtotal.toPlainString());
+        BigDecimal discountedFood = discountedSubtotal(subtotal);
+        BigDecimal discount = subtotal.subtract(discountedFood);
 
         OrderType type = (OrderType) typeBox.getSelectedItem();
 
+        BigDecimal expressFee =
+                type == OrderType.EXPRESS
+                        ? EXPRESS_FEE
+                        : BigDecimal.ZERO;
+
+        subtotalLabel.setText(
+                "Food Subtotal: " + money(subtotal));
+
+        discountLabel.setText(
+                "Automatic Discount: -" + money(discount));
+
         expressFeeLabel.setText(
-                "Express Fee: "
-                        + (type == OrderType.EXPRESS
-                                ? EXPRESS_FEE.toPlainString()
-                                : "0.00"));
+                "Express Fee: " + money(expressFee));
 
         String zone = (String) zoneBox.getSelectedItem();
 
-        if (zone == null) {
-            deliveryFeeLabel.setText("Delivery Fee: select a zone");
-            totalLabel.setText("Final Total: select a zone");
+        if (zone == null || cart.isEmpty()) {
+            String instruction = cart.isEmpty()
+                    ? "add items"
+                    : "select a zone";
+
+            deliveryFeeLabel.setText(
+                    "Delivery Fee: " + instruction);
+            peakFeeLabel.setText(
+                    "Peak-Hour Fee: " + instruction);
+            totalLabel.setText(
+                    "Estimated Total: " + instruction);
             return;
         }
 
@@ -403,15 +369,79 @@ public class OrderFrame extends JDialog {
         BigDecimal deliveryFee =
                 deliveryStrategy.calculateDeliveryFee(distance);
 
-        BigDecimal total = selectedPricingStrategy().applyPricing(
-                subtotal, deliveryFee);
+        int currentHour = LocalTime.now().getHour();
+
+        PricingStrategy automaticPricing =
+                new AutomaticPricingStrategy(() -> currentHour);
+
+        BigDecimal automaticTotal =
+                automaticPricing.applyPricing(
+                        subtotal, deliveryFee);
+
+        BigDecimal peakFee = automaticTotal
+                .subtract(discountedFood)
+                .subtract(deliveryFee);
+
+        BigDecimal total = automaticTotal.add(expressFee);
 
         deliveryFeeLabel.setText(
-                "Delivery Fee: " + deliveryFee.toPlainString()
+                "Delivery Fee: " + money(deliveryFee)
                         + " (" + distance + " km)");
 
+        peakFeeLabel.setText(
+                "Peak-Hour Fee: " + money(peakFee));
+
         totalLabel.setText(
-                "Final Total: " + total.toPlainString());
+                "Estimated Total: " + money(total));
+    }
+
+    private void showCreatedOrder(Order order) {
+        BigDecimal discountedFood =
+                discountedSubtotal(order.getSubtotal());
+
+        BigDecimal discount =
+                order.getSubtotal().subtract(discountedFood);
+
+        BigDecimal expressFee = BigDecimal.ZERO;
+
+        if (order instanceof ExpressOrder expressOrder) {
+            expressFee = expressOrder.getExpressFee();
+        }
+
+        BigDecimal peakFee = order.getTotal()
+                .subtract(discountedFood)
+                .subtract(order.getDeliveryFee())
+                .subtract(expressFee);
+
+        String message =
+                "Order created successfully!"
+                        + "\nOrder ID: " + order.getId()
+                        + "\nType: " + order.getOrderType()
+                        + "\nStatus: " + order.getStatus()
+                        + "\nFood Subtotal: " + money(order.getSubtotal())
+                        + "\nAutomatic Discount: -" + money(discount)
+                        + "\nDelivery Fee: " + money(order.getDeliveryFee())
+                        + "\nPeak-Hour Fee: " + money(peakFee)
+                        + "\nExpress Fee: " + money(expressFee)
+                        + "\nFinal Total: " + money(order.getTotal())
+                        + "\nZone: " + order.getDeliveryZone()
+                        + "\nAddress: " + order.getDeliveryAddress();
+
+        if (order instanceof ScheduledOrder scheduledOrder) {
+            message += "\nScheduled Time: "
+                    + scheduledOrder.getScheduledDeliveryTime()
+                            .format(DATE_FORMAT);
+        }
+
+        JOptionPane.showMessageDialog(
+                this,
+                message,
+                "Order Created",
+                JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private String money(BigDecimal amount) {
+        return amount.setScale(2).toPlainString();
     }
 
     private void showError(String message) {

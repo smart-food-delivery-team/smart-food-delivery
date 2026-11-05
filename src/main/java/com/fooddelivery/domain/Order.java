@@ -158,7 +158,6 @@ public class Order {
                 calculatedQuantity = Math.addExact(
                         calculatedQuantity,
                         item.getQuantity());
-
             } catch (ArithmeticException error) {
                 throw new IllegalArgumentException(
                         "Total item quantity is too large.");
@@ -170,7 +169,6 @@ public class Order {
 
         if (calculatedDeliveryFee == null
                 || calculatedDeliveryFee.signum() < 0) {
-
             throw new IllegalArgumentException(
                     "Delivery fee must not be null or negative.");
         }
@@ -179,9 +177,7 @@ public class Order {
                 calculatedSubtotal,
                 calculatedDeliveryFee);
 
-        if (calculatedTotal == null
-                || calculatedTotal.signum() < 0) {
-
+        if (calculatedTotal == null || calculatedTotal.signum() < 0) {
             throw new IllegalArgumentException(
                     "Order total must not be null or negative.");
         }
@@ -277,7 +273,6 @@ public class Order {
 
         if (status == OrderStatus.CANCELLED
                 || status == OrderStatus.DELIVERED) {
-
             throw new IllegalStateException(
                     "Cannot pay for an order in status "
                             + status + ".");
@@ -310,7 +305,6 @@ public class Order {
         if (status == OrderStatus.CANCELLED
                 || status == OrderStatus.DELIVERED
                 || status == OrderStatus.OUT_FOR_DELIVERY) {
-
             throw new IllegalStateException(
                     "Cannot assign a driver to an order in status "
                             + status + ".");
@@ -328,7 +322,6 @@ public class Order {
 
         if (!driver.canDeliver(
                 deliveryDistanceKm, totalItemQuantity)) {
-
             throw new IllegalStateException(
                     "Driver cannot deliver this order because "
                             + "of distance, capacity or remaining range.");
@@ -346,7 +339,6 @@ public class Order {
 
         if (nextStatus == OrderStatus.CANCELLED
                 && payment != null) {
-
             throw new IllegalStateException(
                     "Cannot cancel a paid order without a refund.");
         }
@@ -385,10 +377,15 @@ public class Order {
                             + status + " to " + nextStatus + ".");
         }
 
+        if (nextStatus == OrderStatus.DELIVERED
+                && getPaymentStatus() != PaymentStatus.PAID) {
+            throw new IllegalStateException(
+                    "Record cash payment before marking the order as delivered.");
+        }
+
         if ((nextStatus == OrderStatus.CANCELLED
                 || nextStatus == OrderStatus.DELIVERED)
                 && assignedDriver != null) {
-
             assignedDriver.markAvailable();
         }
 

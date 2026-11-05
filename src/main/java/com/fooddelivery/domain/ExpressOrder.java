@@ -44,6 +44,31 @@ public class ExpressOrder extends Order {
             DeliveryFeeStrategy deliveryFeeStrategy,
             BigDecimal expressFee) {
 
+        this(
+                id,
+                customer,
+                restaurant,
+                items,
+                deliveryZone,
+                deliveryAddress,
+                distanceKm,
+                deliveryFeeStrategy,
+                expressFee,
+                new PricingStrategy.RegularPricingStrategy());
+    }
+
+    public ExpressOrder(
+            String id,
+            User customer,
+            Restaurant restaurant,
+            List<OrderItem> items,
+            String deliveryZone,
+            String deliveryAddress,
+            double distanceKm,
+            DeliveryFeeStrategy deliveryFeeStrategy,
+            BigDecimal expressFee,
+            PricingStrategy basePricingStrategy) {
+
         super(
                 id,
                 customer,
@@ -53,10 +78,35 @@ public class ExpressOrder extends Order {
                 deliveryAddress,
                 distanceKm,
                 deliveryFeeStrategy,
-                new PricingStrategy.FastDeliveryPricingStrategy(
-                        validateExpressFee(expressFee)));
+                combinePricing(basePricingStrategy, expressFee));
 
         this.expressFee = validateExpressFee(expressFee);
+    }
+
+    private static PricingStrategy combinePricing(
+            PricingStrategy basePricingStrategy,
+            BigDecimal expressFee) {
+
+        if (basePricingStrategy == null) {
+            throw new IllegalArgumentException(
+                    "Base pricing strategy is required.");
+        }
+
+        BigDecimal validExpressFee =
+                validateExpressFee(expressFee);
+
+        return (subtotal, deliveryFee) -> {
+            BigDecimal baseTotal =
+                    basePricingStrategy.applyPricing(
+                            subtotal, deliveryFee);
+
+            if (baseTotal == null || baseTotal.signum() < 0) {
+                throw new IllegalArgumentException(
+                        "Base total must not be null or negative.");
+            }
+
+            return baseTotal.add(validExpressFee);
+        };
     }
 
     private static BigDecimal validateExpressFee(BigDecimal fee) {
@@ -78,6 +128,7 @@ public class ExpressOrder extends Order {
         return expressFee;
     }
 
+    @Override
     public OrderType getOrderType() {
         return OrderType.EXPRESS;
     }

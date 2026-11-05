@@ -103,6 +103,9 @@ public class DriverAssignmentService {
 
         order.assignDriver(selectedDriver);
 
+        orderRepository.save();
+        driverRepository.save();
+
         notificationManager.notifyDriverAssigned(
                 order, selectedDriver);
 

@@ -12,17 +12,19 @@ import com.fooddelivery.domain.MenuItem;
 import com.fooddelivery.domain.Order;
 import com.fooddelivery.domain.OrderItem;
 import com.fooddelivery.domain.OrderStatus;
+import com.fooddelivery.domain.PaymentStatus;
 import com.fooddelivery.domain.Restaurant;
 import com.fooddelivery.domain.User;
 import com.fooddelivery.domain.UserRole;
+import com.fooddelivery.observer.NotificationManager;
 import com.fooddelivery.persistence.OrderRepository;
 import com.fooddelivery.persistence.RestaurantRepository;
-import com.fooddelivery.observer.NotificationManager;
 
 public class OrderStatusServiceTest {
 
     private OrderRepository orderRepository;
     private OrderService orderService;
+    private CashPaymentService paymentService;
     private Order order;
 
     @BeforeEach
@@ -42,12 +44,16 @@ public class OrderStatusServiceTest {
         restaurantRepository.add(restaurant);
 
         User customer = new User(
-                "customer1", "customer123", UserRole.CUSTOMER);
+                "customer1",
+                "customer123",
+                UserRole.CUSTOMER);
 
         orderService = new OrderService(
                 orderRepository,
                 restaurantRepository,
                 new NotificationManager());
+
+        paymentService = new CashPaymentService(orderRepository);
 
         order = orderService.placeOrder(
                 customer,
@@ -68,6 +74,25 @@ public class OrderStatusServiceTest {
                 order, OrderStatus.READY);
     }
 
+    private Driver moveToOutForDelivery() {
+        moveToReady();
+
+        Driver driver = new Driver(
+                "d1", "Ahmad", 2, 0, 30);
+
+        order.assignDriver(driver);
+
+        orderService.updateOrderStatus(
+                order, OrderStatus.OUT_FOR_DELIVERY);
+
+        return driver;
+    }
+
+    private void payOrder() {
+        paymentService.pay(
+                order.getId(), order.getTotal());
+    }
+
     @Test
     void validStatusChangesAreSaved() {
         moveToReady();
@@ -75,7 +100,8 @@ public class OrderStatusServiceTest {
         assertEquals(
                 OrderStatus.READY,
                 orderRepository.findById(order.getId())
-                        .orElseThrow().getStatus());
+                        .orElseThrow()
+                        .getStatus());
     }
 
     @Test
@@ -87,7 +113,9 @@ public class OrderStatusServiceTest {
                 () -> orderService.updateOrderStatus(
                         order, OrderStatus.READY));
 
-        assertEquals(OrderStatus.CONFIRMED, order.getStatus());
+        assertEquals(
+                OrderStatus.CONFIRMED,
+                order.getStatus());
     }
 
     @Test
@@ -109,53 +137,74 @@ public class OrderStatusServiceTest {
 
     @Test
     void deliveryWithAssignedDriverIsAccepted() {
-        moveToReady();
-
-        Driver driver = new Driver(
-                "d1", "Ahmad", 2, 0, 30);
-
-        order.assignDriver(driver);
-
-        orderService.updateOrderStatus(
-                order, OrderStatus.OUT_FOR_DELIVERY);
+        Driver driver = moveToOutForDelivery();
 
         assertEquals(
-                OrderStatus.OUT_FOR_DELIVERY, order.getStatus());
+                OrderStatus.OUT_FOR_DELIVERY,
+                order.getStatus());
+
+        assertEquals(
+                PaymentStatus.UNPAID,
+                order.getPaymentStatus());
 
         assertFalse(driver.isAvailable());
     }
 
     @Test
-    void completingDeliveryReleasesDriver() {
-        moveToReady();
+    void completingDeliveryWithoutPaymentIsRejected() {
+        Driver driver = moveToOutForDelivery();
 
-        Driver driver = new Driver(
-                "d1", "Ahmad", 2, 0, 30);
+        assertThrows(
+                IllegalStateException.class,
+                () -> orderService.updateOrderStatus(
+                        order, OrderStatus.DELIVERED));
 
-        order.assignDriver(driver);
+        assertEquals(
+                OrderStatus.OUT_FOR_DELIVERY,
+                order.getStatus());
 
-        orderService.updateOrderStatus(
-                order, OrderStatus.OUT_FOR_DELIVERY);
+        assertEquals(
+                OrderStatus.OUT_FOR_DELIVERY,
+                orderRepository.findById(order.getId())
+                        .orElseThrow()
+                        .getStatus());
+
+        assertEquals(
+                PaymentStatus.UNPAID,
+                order.getPaymentStatus());
+
+        assertFalse(driver.isAvailable());
+        assertNull(order.getPayment());
+    }
+
+    @Test
+    void completingPaidDeliveryReleasesDriver() {
+        Driver driver = moveToOutForDelivery();
+
+        payOrder();
 
         orderService.updateOrderStatus(
                 order, OrderStatus.DELIVERED);
 
-        assertEquals(OrderStatus.DELIVERED, order.getStatus());
+        assertEquals(
+                OrderStatus.DELIVERED,
+                orderRepository.findById(order.getId())
+                        .orElseThrow()
+                        .getStatus());
+
+        assertEquals(
+                PaymentStatus.PAID,
+                order.getPaymentStatus());
+
         assertTrue(driver.isAvailable());
         assertSame(driver, order.getAssignedDriver());
     }
 
     @Test
     void deliveredOrderCannotBeChanged() {
-        moveToReady();
+        Driver driver = moveToOutForDelivery();
 
-        Driver driver = new Driver(
-                "d1", "Ahmad", 2, 0, 30);
-
-        order.assignDriver(driver);
-
-        orderService.updateOrderStatus(
-                order, OrderStatus.OUT_FOR_DELIVERY);
+        payOrder();
 
         orderService.updateOrderStatus(
                 order, OrderStatus.DELIVERED);
@@ -165,7 +214,14 @@ public class OrderStatusServiceTest {
                 () -> orderService.updateOrderStatus(
                         order, OrderStatus.PENDING));
 
-        assertEquals(OrderStatus.DELIVERED, order.getStatus());
+        assertEquals(
+                OrderStatus.DELIVERED,
+                order.getStatus());
+
+        assertEquals(
+                PaymentStatus.PAID,
+                order.getPaymentStatus());
+
         assertTrue(driver.isAvailable());
     }
 
@@ -173,9 +229,12 @@ public class OrderStatusServiceTest {
     void nullStatusIsRejected() {
         assertThrows(
                 IllegalArgumentException.class,
-                () -> orderService.updateOrderStatus(order, null));
+                () -> orderService.updateOrderStatus(
+                        order, null));
 
-        assertEquals(OrderStatus.PENDING, order.getStatus());
+        assertEquals(
+                OrderStatus.PENDING,
+                order.getStatus());
     }
 
     @Test

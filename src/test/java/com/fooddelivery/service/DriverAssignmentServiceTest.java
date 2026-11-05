@@ -16,11 +16,11 @@ import com.fooddelivery.domain.OrderStatus;
 import com.fooddelivery.domain.Restaurant;
 import com.fooddelivery.domain.User;
 import com.fooddelivery.domain.UserRole;
+import com.fooddelivery.observer.NotificationManager;
 import com.fooddelivery.persistence.DriverRepository;
 import com.fooddelivery.persistence.OrderRepository;
 import com.fooddelivery.strategy.FastestDriverStrategy;
 import com.fooddelivery.strategy.NearestDriverStrategy;
-import com.fooddelivery.observer.NotificationManager;
 
 public class DriverAssignmentServiceTest {
 
@@ -91,7 +91,8 @@ public class DriverAssignmentServiceTest {
         assertSame(
                 nearDriver,
                 orderRepository.findById(order.getId())
-                        .orElseThrow().getAssignedDriver());
+                        .orElseThrow()
+                        .getAssignedDriver());
     }
 
     @Test
@@ -124,7 +125,8 @@ public class DriverAssignmentServiceTest {
         assertThrows(
                 IllegalStateException.class,
                 () -> assignmentService.assignDriver(
-                        order.getId(), new NearestDriverStrategy()));
+                        order.getId(),
+                        new NearestDriverStrategy()));
 
         assertNull(order.getAssignedDriver());
         assertEquals(OrderStatus.PENDING, order.getStatus());
@@ -152,7 +154,8 @@ public class DriverAssignmentServiceTest {
         assertThrows(
                 IllegalStateException.class,
                 () -> assignmentService.assignDriver(
-                        order.getId(), new FastestDriverStrategy()));
+                        order.getId(),
+                        new FastestDriverStrategy()));
 
         assertSame(nearDriver, order.getAssignedDriver());
         assertFalse(nearDriver.isAvailable());
@@ -168,7 +171,8 @@ public class DriverAssignmentServiceTest {
         orderRepository.add(secondOrder);
 
         Driver selected = assignmentService.assignDriver(
-                secondOrder.getId(), new NearestDriverStrategy());
+                secondOrder.getId(),
+                new NearestDriverStrategy());
 
         assertSame(fastDriver, selected);
         assertSame(nearDriver, order.getAssignedDriver());
@@ -182,7 +186,8 @@ public class DriverAssignmentServiceTest {
         assertThrows(
                 IllegalStateException.class,
                 () -> assignmentService.assignDriver(
-                        order.getId(), new NearestDriverStrategy()));
+                        order.getId(),
+                        new NearestDriverStrategy()));
 
         assertNull(order.getAssignedDriver());
         assertTrue(nearDriver.isAvailable());
@@ -198,8 +203,6 @@ public class DriverAssignmentServiceTest {
 
         assertTrue(nearDriver.isAvailable());
         assertEquals(OrderStatus.CANCELLED, order.getStatus());
-
-        // Keep the driver in the order history.
         assertSame(nearDriver, order.getAssignedDriver());
     }
 
@@ -212,6 +215,13 @@ public class DriverAssignmentServiceTest {
         order.setStatus(OrderStatus.PREPARING);
         order.setStatus(OrderStatus.READY);
         order.setStatus(OrderStatus.OUT_FOR_DELIVERY);
+
+        CashPaymentService paymentService =
+                new CashPaymentService(orderRepository);
+
+        paymentService.pay(
+                order.getId(), order.getTotal());
+
         order.setStatus(OrderStatus.DELIVERED);
 
         assertTrue(nearDriver.isAvailable());

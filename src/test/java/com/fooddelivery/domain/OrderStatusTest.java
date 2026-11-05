@@ -32,11 +32,30 @@ public class OrderStatusTest {
                 "Downtown");
     }
 
-    private void moveToDelivered() {
+    private void recordPayment() {
+        Payment payment = new Payment(
+                "p1",
+                order.getId(),
+                order.getTotal(),
+                order.getTotal());
+
+        order.recordPayment(payment);
+    }
+
+    private void moveToOutForDelivery() {
         order.setStatus(OrderStatus.CONFIRMED);
         order.setStatus(OrderStatus.PREPARING);
         order.setStatus(OrderStatus.READY);
+
+        order.assignDriver(
+                new Driver("d1", "Ahmad", 2, 0, 30));
+
         order.setStatus(OrderStatus.OUT_FOR_DELIVERY);
+    }
+
+    private void moveToDelivered() {
+        moveToOutForDelivery();
+        recordPayment();
         order.setStatus(OrderStatus.DELIVERED);
     }
 
@@ -51,11 +70,61 @@ public class OrderStatusTest {
         order.setStatus(OrderStatus.READY);
         assertEquals(OrderStatus.READY, order.getStatus());
 
+        order.assignDriver(
+                new Driver("d1", "Ahmad", 2, 0, 30));
+
         order.setStatus(OrderStatus.OUT_FOR_DELIVERY);
-        assertEquals(OrderStatus.OUT_FOR_DELIVERY, order.getStatus());
+        assertEquals(
+                OrderStatus.OUT_FOR_DELIVERY,
+                order.getStatus());
+
+        recordPayment();
 
         order.setStatus(OrderStatus.DELIVERED);
         assertEquals(OrderStatus.DELIVERED, order.getStatus());
+        assertEquals(
+                PaymentStatus.PAID,
+                order.getPaymentStatus());
+    }
+
+    @Test
+    void unpaidOrderCannotBeDelivered() {
+        moveToOutForDelivery();
+
+        Driver driver = order.getAssignedDriver();
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> order.setStatus(OrderStatus.DELIVERED));
+
+        assertEquals(
+                OrderStatus.OUT_FOR_DELIVERY,
+                order.getStatus());
+
+        assertEquals(
+                PaymentStatus.UNPAID,
+                order.getPaymentStatus());
+
+        assertFalse(driver.isAvailable());
+    }
+
+    @Test
+    void paymentAfterRejectedDeliveryAllowsCompletion() {
+        moveToOutForDelivery();
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> order.setStatus(OrderStatus.DELIVERED));
+
+        recordPayment();
+        order.setStatus(OrderStatus.DELIVERED);
+
+        assertEquals(OrderStatus.DELIVERED, order.getStatus());
+        assertEquals(
+                PaymentStatus.PAID,
+                order.getPaymentStatus());
+
+        assertTrue(order.getAssignedDriver().isAvailable());
     }
 
     @Test
@@ -99,7 +168,9 @@ public class OrderStatusTest {
                     IllegalStateException.class,
                     () -> order.setStatus(nextStatus));
 
-            assertEquals(OrderStatus.DELIVERED, order.getStatus());
+            assertEquals(
+                    OrderStatus.DELIVERED,
+                    order.getStatus());
         }
     }
 
@@ -112,7 +183,9 @@ public class OrderStatusTest {
                     IllegalStateException.class,
                     () -> order.setStatus(nextStatus));
 
-            assertEquals(OrderStatus.CANCELLED, order.getStatus());
+            assertEquals(
+                    OrderStatus.CANCELLED,
+                    order.getStatus());
         }
     }
 

@@ -1,0 +1,14 @@
+#Smart Food Delivery - Users
+#Thu Nov 05 17:47:21 EET 2026
+format.version=1
+password.algorithm=PBKDF2WithHmacSHA256
+password.iterations=210000
+user.0.hash=9QsbTouVL6nvwEmJqEVzsqQ9xDVxd9VwLmdUOxRdAG4\=
+user.0.role=CUSTOMER
+user.0.salt=9qCeqWu8tpe/emnzhEpITw\=\=
+user.0.username=customer1
+user.1.hash=lfRrbhxnHOIK6q0T9KeKkp+xCYuZF7+4m/wpqK60K/8\=
+user.1.role=MANAGER
+user.1.salt=EUhW4uHIogoiNW8LAQeh5w\=\=
+user.1.username=manager1
+user.count=2

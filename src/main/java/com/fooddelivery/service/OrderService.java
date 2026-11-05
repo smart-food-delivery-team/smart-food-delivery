@@ -17,8 +17,10 @@ import com.fooddelivery.domain.StandardOrder;
 import com.fooddelivery.domain.User;
 import com.fooddelivery.domain.UserRole;
 import com.fooddelivery.observer.NotificationManager;
+import com.fooddelivery.persistence.DriverRepository;
 import com.fooddelivery.persistence.OrderRepository;
 import com.fooddelivery.persistence.RestaurantRepository;
+import com.fooddelivery.strategy.AutomaticPricingStrategy;
 import com.fooddelivery.strategy.DeliveryFeeStrategy;
 import com.fooddelivery.strategy.DistanceBasedDeliveryFeeStrategy;
 import com.fooddelivery.strategy.PricingStrategy;
@@ -29,6 +31,7 @@ public class OrderService {
     private final RestaurantRepository restaurantRepository;
     private final NotificationManager notificationManager;
     private final Clock clock;
+    private final DriverRepository driverRepository;
 
     public OrderService(
             OrderRepository orderRepository,
@@ -39,7 +42,8 @@ public class OrderService {
                 orderRepository,
                 restaurantRepository,
                 notificationManager,
-                Clock.systemDefaultZone());
+                Clock.systemDefaultZone(),
+                null);
     }
 
     public OrderService(
@@ -47,6 +51,21 @@ public class OrderService {
             RestaurantRepository restaurantRepository,
             NotificationManager notificationManager,
             Clock clock) {
+
+        this(
+                orderRepository,
+                restaurantRepository,
+                notificationManager,
+                clock,
+                null);
+    }
+
+    public OrderService(
+            OrderRepository orderRepository,
+            RestaurantRepository restaurantRepository,
+            NotificationManager notificationManager,
+            Clock clock,
+            DriverRepository driverRepository) {
 
         if (orderRepository == null
                 || restaurantRepository == null
@@ -61,6 +80,14 @@ public class OrderService {
         this.restaurantRepository = restaurantRepository;
         this.notificationManager = notificationManager;
         this.clock = clock;
+        this.driverRepository = driverRepository;
+    }
+
+    private PricingStrategy automaticPricingStrategy() {
+        int currentHour = LocalDateTime.now(clock).getHour();
+
+        return new AutomaticPricingStrategy(
+                () -> currentHour);
     }
 
     public Order placeOrder(
@@ -92,7 +119,7 @@ public class OrderService {
                 deliveryAddress,
                 calculateDistanceForZone(deliveryZone),
                 new DistanceBasedDeliveryFeeStrategy(),
-                new PricingStrategy.RegularPricingStrategy());
+                automaticPricingStrategy());
     }
 
     public Order placeOrder(
@@ -106,7 +133,9 @@ public class OrderService {
             PricingStrategy pricingStrategy) {
 
         Restaurant restaurant = requireRestaurant(
-                restaurantId, deliveryZone, deliveryAddress);
+                restaurantId,
+                deliveryZone,
+                deliveryAddress);
 
         Order order = new StandardOrder(
                 UUID.randomUUID().toString(),
@@ -131,7 +160,9 @@ public class OrderService {
             BigDecimal expressFee) {
 
         Restaurant restaurant = requireRestaurant(
-                restaurantId, deliveryZone, deliveryAddress);
+                restaurantId,
+                deliveryZone,
+                deliveryAddress);
 
         Order order = new ExpressOrder(
                 UUID.randomUUID().toString(),
@@ -142,7 +173,8 @@ public class OrderService {
                 deliveryAddress,
                 calculateDistanceForZone(deliveryZone),
                 new DistanceBasedDeliveryFeeStrategy(),
-                expressFee);
+                expressFee,
+                automaticPricingStrategy());
 
         return validateAndSave(order);
     }
@@ -156,7 +188,9 @@ public class OrderService {
             LocalDateTime scheduledDeliveryTime) {
 
         Restaurant restaurant = requireRestaurant(
-                restaurantId, deliveryZone, deliveryAddress);
+                restaurantId,
+                deliveryZone,
+                deliveryAddress);
 
         Order order = new ScheduledOrder(
                 UUID.randomUUID().toString(),
@@ -167,7 +201,7 @@ public class OrderService {
                 deliveryAddress,
                 calculateDistanceForZone(deliveryZone),
                 new DistanceBasedDeliveryFeeStrategy(),
-                new PricingStrategy.RegularPricingStrategy(),
+                automaticPricingStrategy(),
                 scheduledDeliveryTime,
                 clock);
 
@@ -319,7 +353,14 @@ public class OrderService {
 
         order.setStatus(nextStatus);
 
-        notificationManager.notifyStatusChanged(order, nextStatus);
+        orderRepository.save();
+
+        if (driverRepository != null) {
+            driverRepository.save();
+        }
+
+        notificationManager.notifyStatusChanged(
+                order, nextStatus);
     }
 
     public List<Order> getCustomerOrders(User customer) {

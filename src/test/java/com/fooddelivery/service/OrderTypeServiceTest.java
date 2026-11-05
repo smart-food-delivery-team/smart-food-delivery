@@ -31,6 +31,7 @@ import com.fooddelivery.persistence.RestaurantRepository;
 public class OrderTypeServiceTest {
 
     private OrderRepository orderRepository;
+    private RestaurantRepository restaurantRepository;
     private OrderService orderService;
 
     private User customer;
@@ -41,25 +42,28 @@ public class OrderTypeServiceTest {
     @BeforeEach
     void setUp() {
         orderRepository = new OrderRepository();
-
-        RestaurantRepository restaurantRepository =
-                new RestaurantRepository();
+        restaurantRepository = new RestaurantRepository();
 
         Restaurant restaurant = new Restaurant(
                 "r1", "Pizza Palace", true);
 
         pizza = new MenuItem("m1", "Pizza", 10.5, true);
         restaurant.addMenuItem(pizza);
-
         restaurantRepository.add(restaurant);
 
         customer = new User(
-                "customer1", "customer123", UserRole.CUSTOMER);
+                "customer1",
+                "customer123",
+                UserRole.CUSTOMER);
 
         items = List.of(new OrderItem(pizza, 2));
 
+        useTime("2026-11-05T10:00:00Z");
+    }
+
+    private void useTime(String instant) {
         Clock clock = Clock.fixed(
-                Instant.parse("2026-11-05T10:00:00Z"),
+                Instant.parse(instant),
                 ZoneOffset.UTC);
 
         now = LocalDateTime.now(clock);
@@ -71,7 +75,10 @@ public class OrderTypeServiceTest {
                 clock);
     }
 
-    private void assertAmount(String expected, BigDecimal actual) {
+    private void assertAmount(
+            String expected,
+            BigDecimal actual) {
+
         assertEquals(
                 0,
                 new BigDecimal(expected).compareTo(actual));
@@ -95,7 +102,8 @@ public class OrderTypeServiceTest {
 
         assertSame(
                 order,
-                orderRepository.findById(order.getId()).orElseThrow());
+                orderRepository.findById(order.getId())
+                        .orElseThrow());
     }
 
     @Test
@@ -118,7 +126,36 @@ public class OrderTypeServiceTest {
 
         assertSame(
                 order,
-                orderRepository.findById(order.getId()).orElseThrow());
+                orderRepository.findById(order.getId())
+                        .orElseThrow());
+    }
+
+    @Test
+    void expressOrderCombinesDiscountPeakAndExpressFee() {
+        useTime("2026-11-05T19:00:00Z");
+
+        Order order = orderService.placeExpressOrder(
+                customer,
+                "r1",
+                List.of(new OrderItem(pizza, 3)),
+                "Downtown",
+                "Main Street, Building 12",
+                new BigDecimal("3.00"));
+
+        ExpressOrder express = assertInstanceOf(
+                ExpressOrder.class, order);
+
+        assertAmount("31.50", order.getSubtotal());
+        assertAmount("5.00", order.getDeliveryFee());
+        assertAmount("3.00", express.getExpressFee());
+
+        // 31.50 - 5 discount + 5 delivery + 5 peak + 3 express
+        assertAmount("39.50", order.getTotal());
+
+        assertSame(
+                order,
+                orderRepository.findById(order.getId())
+                        .orElseThrow());
     }
 
     @Test
@@ -146,7 +183,57 @@ public class OrderTypeServiceTest {
 
         assertSame(
                 order,
-                orderRepository.findById(order.getId()).orElseThrow());
+                orderRepository.findById(order.getId())
+                        .orElseThrow());
+    }
+
+    @Test
+    void scheduledOrderCombinesDiscountAndPeakSurcharge() {
+        useTime("2026-11-05T19:00:00Z");
+
+        LocalDateTime deliveryTime = now.plusHours(4);
+
+        Order order = orderService.placeScheduledOrder(
+                customer,
+                "r1",
+                List.of(new OrderItem(pizza, 3)),
+                "Downtown",
+                "Main Street, Building 12",
+                deliveryTime);
+
+        ScheduledOrder scheduled = assertInstanceOf(
+                ScheduledOrder.class, order);
+
+        assertEquals(
+                deliveryTime,
+                scheduled.getScheduledDeliveryTime());
+
+        assertAmount("31.50", order.getSubtotal());
+        assertAmount("5.00", order.getDeliveryFee());
+
+        // Pricing uses creation time: 19:00.
+        assertAmount("36.50", order.getTotal());
+
+        assertSame(
+                order,
+                orderRepository.findById(order.getId())
+                        .orElseThrow());
+    }
+
+    @Test
+    void scheduledPricingUsesCreationHourNotDeliveryHour() {
+        LocalDateTime deliveryTime = now.withHour(19);
+
+        Order order = orderService.placeScheduledOrder(
+                customer,
+                "r1",
+                items,
+                "Downtown",
+                "Main Street, Building 12",
+                deliveryTime);
+
+        // Created at 10:00, so no peak surcharge.
+        assertAmount("26.00", order.getTotal());
     }
 
     @Test
