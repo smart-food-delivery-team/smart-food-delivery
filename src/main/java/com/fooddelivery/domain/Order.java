@@ -1,13 +1,12 @@
 package com.fooddelivery.domain;
 
-import com.fooddelivery.strategy.DeliveryFeeStrategy;
-import com.fooddelivery.strategy.PricingStrategy;
-import com.fooddelivery.strategy.DistanceBasedDeliveryFeeStrategy;
-import com.fooddelivery.strategy.RegularPricingStrategy;
-
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+
+import com.fooddelivery.strategy.DeliveryFeeStrategy;
+import com.fooddelivery.strategy.DistanceBasedDeliveryFeeStrategy;
+import com.fooddelivery.strategy.PricingStrategy;
 
 public class Order {
 
@@ -15,9 +14,10 @@ public class Order {
     private final User customer;
     private final Restaurant restaurant;
     private final List<OrderItem> items;
+
     private final String deliveryZone;
     private final String deliveryAddress;
-    
+
     private final BigDecimal subtotal;
     private final BigDecimal deliveryFee;
     private final BigDecimal total;
@@ -26,7 +26,6 @@ public class Order {
     private Driver assignedDriver;
     private Payment payment;
 
-    // 1. المُنشئ القديم (5 معاملات)
     public Order(
             String id,
             User customer,
@@ -43,10 +42,9 @@ public class Order {
                 deliveryAddress,
                 2.0,
                 new DistanceBasedDeliveryFeeStrategy(),
-                new RegularPricingStrategy());
+                new PricingStrategy.RegularPricingStrategy());
     }
 
-    // 2. المُنشئ الخاص بالمنطقة والعنوان (6 معاملات) - ضروري لخدمات الطلب
     public Order(
             String id,
             User customer,
@@ -62,12 +60,11 @@ public class Order {
                 items,
                 deliveryZone,
                 deliveryAddress,
-                2.0, // مسافة افتراضية تجريبية كمثال
+                2.0,
                 new DistanceBasedDeliveryFeeStrategy(),
-                new RegularPricingStrategy());
+                new PricingStrategy.RegularPricingStrategy());
     }
 
-    // 3. المُنشئ الشامل الداعم للـ Strategy Pattern (9 معاملات)
     public Order(
             String id,
             User customer,
@@ -115,6 +112,11 @@ public class Order {
                     "Order must contain at least one item.");
         }
 
+        if (!Double.isFinite(distanceKm) || distanceKm < 0) {
+            throw new IllegalArgumentException(
+                    "Delivery distance must be finite and nonnegative.");
+        }
+
         if (deliveryFeeStrategy == null) {
             throw new IllegalArgumentException(
                     "Delivery fee strategy is required.");
@@ -150,19 +152,36 @@ public class Order {
                     item.getSubtotal());
         }
 
-        // حساب رسوم التوصيل والإجمالي النهائي باستخدام الاستراتيجيات الم تمررة
-        BigDecimal calculatedDeliveryFee = deliveryFeeStrategy.calculateDeliveryFee(distanceKm);
-        BigDecimal calculatedTotal = pricingStrategy.applyPricing(calculatedSubtotal, calculatedDeliveryFee);
+        BigDecimal calculatedDeliveryFee =
+                deliveryFeeStrategy.calculateDeliveryFee(distanceKm);
+
+        if (calculatedDeliveryFee == null
+                || calculatedDeliveryFee.signum() < 0) {
+            throw new IllegalArgumentException(
+                    "Delivery fee must not be null or negative.");
+        }
+
+        BigDecimal calculatedTotal = pricingStrategy.applyPricing(
+                calculatedSubtotal,
+                calculatedDeliveryFee);
+
+        if (calculatedTotal == null || calculatedTotal.signum() < 0) {
+            throw new IllegalArgumentException(
+                    "Order total must not be null or negative.");
+        }
 
         this.id = id;
         this.customer = customer;
         this.restaurant = restaurant;
         this.items = List.copyOf(copiedItems);
+
         this.deliveryZone = deliveryZone.trim();
         this.deliveryAddress = deliveryAddress.trim();
+
         this.subtotal = calculatedSubtotal;
         this.deliveryFee = calculatedDeliveryFee;
         this.total = calculatedTotal;
+
         this.status = OrderStatus.PENDING;
     }
 
@@ -325,7 +344,7 @@ public class Order {
         }
 
         if ((nextStatus == OrderStatus.CANCELLED
-                || status == OrderStatus.DELIVERED)
+                || nextStatus == OrderStatus.DELIVERED)
                 && assignedDriver != null) {
 
             assignedDriver.markAvailable();

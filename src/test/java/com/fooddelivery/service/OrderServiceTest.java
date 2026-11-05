@@ -15,9 +15,9 @@ import com.fooddelivery.domain.OrderStatus;
 import com.fooddelivery.domain.Restaurant;
 import com.fooddelivery.domain.User;
 import com.fooddelivery.domain.UserRole;
+import com.fooddelivery.observer.NotificationManager;
 import com.fooddelivery.persistence.OrderRepository;
 import com.fooddelivery.persistence.RestaurantRepository;
-import com.fooddelivery.observer.NotificationManager;
 
 public class OrderServiceTest {
 
@@ -35,7 +35,8 @@ public class OrderServiceTest {
         RestaurantRepository restaurantRepository =
                 new RestaurantRepository();
 
-        restaurant = new Restaurant("r1", "Pizza Palace", true);
+        restaurant = new Restaurant(
+                "r1", "Pizza Palace", true);
 
         pizza = new MenuItem("m1", "Pizza", 10.5, true);
         restaurant.addMenuItem(pizza);
@@ -60,6 +61,12 @@ public class OrderServiceTest {
                 "Main Street, Building 12");
     }
 
+    private void assertAmount(String expected, BigDecimal actual) {
+        assertEquals(
+                0,
+                new BigDecimal(expected).compareTo(actual));
+    }
+
     @Test
     void validOrderIsSavedWithCorrectTotalAndStatus() {
         Order order = placeValidOrder(customer);
@@ -67,9 +74,9 @@ public class OrderServiceTest {
         assertFalse(order.getId().isBlank());
         assertEquals(OrderStatus.PENDING, order.getStatus());
 
-        assertEquals(
-                0,
-                new BigDecimal("21.00").compareTo(order.getTotal()));
+        assertAmount("21.00", order.getSubtotal());
+        assertAmount("5.00", order.getDeliveryFee());
+        assertAmount("26.00", order.getTotal());
 
         assertSame(
                 order,
@@ -137,7 +144,8 @@ public class OrderServiceTest {
         Order firstOrder = placeValidOrder(customer);
         placeValidOrder(otherCustomer);
 
-        List<Order> result = orderService.getCustomerOrders(customer);
+        List<Order> result =
+                orderService.getCustomerOrders(customer);
 
         assertEquals(1, result.size());
         assertSame(firstOrder, result.get(0));
@@ -145,7 +153,8 @@ public class OrderServiceTest {
 
     @Test
     void customerWithNoOrdersGetsEmptyList() {
-        assertTrue(orderService.getCustomerOrders(customer).isEmpty());
+        assertTrue(
+                orderService.getCustomerOrders(customer).isEmpty());
     }
 
     @Test
@@ -192,7 +201,9 @@ public class OrderServiceTest {
     }
 
     @Test
-    void orderBelowMinimumIsRejected() {
+    void orderBelowMinimumIsRejectedEvenWithDeliveryFee() {
+        // Food = 10.50, delivery = 5.00, total = 15.50.
+        // Food alone is below the restaurant minimum of 15.00.
         IllegalArgumentException error = assertThrows(
                 IllegalArgumentException.class,
                 () -> orderService.placeOrder(
@@ -202,8 +213,8 @@ public class OrderServiceTest {
                         "Downtown",
                         "Main Street, Building 12"));
 
-        assertTrue(error.getMessage().contains(
-                "minimum order amount"));
+        assertTrue(
+                error.getMessage().contains("minimum order amount"));
 
         assertTrue(orderRepository.findAll().isEmpty());
     }
@@ -222,11 +233,12 @@ public class OrderServiceTest {
                 "Downtown",
                 "Main Street, Building 12");
 
-        assertEquals(
-                0,
-                new BigDecimal("15.00").compareTo(order.getTotal()));
+        assertAmount("15.00", order.getSubtotal());
+        assertAmount("5.00", order.getDeliveryFee());
+        assertAmount("20.00", order.getTotal());
 
-        assertTrue(orderRepository.findById(order.getId()).isPresent());
+        assertTrue(
+                orderRepository.findById(order.getId()).isPresent());
     }
 
     @Test
@@ -295,7 +307,8 @@ public class OrderServiceTest {
                 IllegalArgumentException.class,
                 () -> orderService.cancelOrder(unsavedOrder));
 
-        assertEquals(OrderStatus.PENDING, unsavedOrder.getStatus());
+        assertEquals(
+                OrderStatus.PENDING, unsavedOrder.getStatus());
     }
 
     @Test

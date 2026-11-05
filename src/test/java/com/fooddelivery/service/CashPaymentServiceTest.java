@@ -28,6 +28,7 @@ public class CashPaymentServiceTest {
     @BeforeEach
     void setUp() {
         orderRepository = new OrderRepository();
+
         paymentService = new CashPaymentService(orderRepository);
 
         User customer = new User(
@@ -54,14 +55,17 @@ public class CashPaymentServiceTest {
 
     @Test
     void newOrderStartsUnpaid() {
-        assertEquals(PaymentStatus.UNPAID, order.getPaymentStatus());
+        assertEquals(
+                PaymentStatus.UNPAID,
+                order.getPaymentStatus());
+
         assertNull(order.getPayment());
     }
 
     @Test
     void exactPaymentIsRecordedOnStoredOrder() {
         Payment payment = paymentService.pay(
-                "o1", new BigDecimal("21.00"));
+                "o1", new BigDecimal("26.00"));
 
         Order storedOrder = orderRepository.findById("o1")
                 .orElseThrow();
@@ -70,30 +74,38 @@ public class CashPaymentServiceTest {
         assertEquals("o1", payment.getOrderId());
 
         assertEquals(
-                new BigDecimal("21.00"),
+                new BigDecimal("26.00"),
                 payment.getAmountDue());
+
+        assertEquals(
+                new BigDecimal("26.00"),
+                payment.getAmountReceived());
 
         assertEquals(
                 new BigDecimal("0.00"),
                 payment.getChange());
 
         assertSame(payment, storedOrder.getPayment());
-        assertEquals(PaymentStatus.PAID, storedOrder.getPaymentStatus());
 
-        // Payment does not change the order lifecycle status.
+        assertEquals(
+                PaymentStatus.PAID,
+                storedOrder.getPaymentStatus());
+
         assertEquals(OrderStatus.PENDING, order.getStatus());
     }
 
     @Test
     void extraCashProducesCorrectChange() {
         Payment payment = paymentService.pay(
-                "o1", new BigDecimal("25.00"));
+                "o1", new BigDecimal("30.00"));
 
         assertEquals(
                 new BigDecimal("4.00"),
                 payment.getChange());
 
-        assertEquals(PaymentStatus.PAID, order.getPaymentStatus());
+        assertEquals(
+                PaymentStatus.PAID,
+                order.getPaymentStatus());
     }
 
     @Test
@@ -101,9 +113,12 @@ public class CashPaymentServiceTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> paymentService.pay(
-                        "o1", new BigDecimal("20.99")));
+                        "o1", new BigDecimal("25.99")));
 
-        assertEquals(PaymentStatus.UNPAID, order.getPaymentStatus());
+        assertEquals(
+                PaymentStatus.UNPAID,
+                order.getPaymentStatus());
+
         assertNull(order.getPayment());
     }
 
@@ -114,7 +129,10 @@ public class CashPaymentServiceTest {
                 () -> paymentService.pay(
                         "o1", new BigDecimal("-5.00")));
 
-        assertEquals(PaymentStatus.UNPAID, order.getPaymentStatus());
+        assertEquals(
+                PaymentStatus.UNPAID,
+                order.getPaymentStatus());
+
         assertNull(order.getPayment());
     }
 
@@ -124,7 +142,10 @@ public class CashPaymentServiceTest {
                 IllegalArgumentException.class,
                 () -> paymentService.pay("o1", null));
 
-        assertEquals(PaymentStatus.UNPAID, order.getPaymentStatus());
+        assertEquals(
+                PaymentStatus.UNPAID,
+                order.getPaymentStatus());
+
         assertNull(order.getPayment());
     }
 
@@ -133,24 +154,30 @@ public class CashPaymentServiceTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> paymentService.pay(
-                        "o1", new BigDecimal("25.001")));
+                        "o1", new BigDecimal("30.001")));
 
-        assertEquals(PaymentStatus.UNPAID, order.getPaymentStatus());
+        assertEquals(
+                PaymentStatus.UNPAID,
+                order.getPaymentStatus());
+
         assertNull(order.getPayment());
     }
 
     @Test
     void duplicatePaymentIsRejectedAndOriginalReceiptIsKept() {
         Payment original = paymentService.pay(
-                "o1", new BigDecimal("25.00"));
+                "o1", new BigDecimal("30.00"));
 
         assertThrows(
                 IllegalStateException.class,
                 () -> paymentService.pay(
-                        "o1", new BigDecimal("30.00")));
+                        "o1", new BigDecimal("35.00")));
 
         assertSame(original, order.getPayment());
-        assertEquals(PaymentStatus.PAID, order.getPaymentStatus());
+
+        assertEquals(
+                PaymentStatus.PAID,
+                order.getPaymentStatus());
     }
 
     @Test
@@ -160,24 +187,32 @@ public class CashPaymentServiceTest {
         assertThrows(
                 IllegalStateException.class,
                 () -> paymentService.pay(
-                        "o1", new BigDecimal("25.00")));
+                        "o1", new BigDecimal("30.00")));
 
         assertEquals(OrderStatus.CANCELLED, order.getStatus());
-        assertEquals(PaymentStatus.UNPAID, order.getPaymentStatus());
+
+        assertEquals(
+                PaymentStatus.UNPAID,
+                order.getPaymentStatus());
+
         assertNull(order.getPayment());
     }
 
     @Test
     void paidPendingOrderCannotBeCancelledWithoutRefund() {
         Payment payment = paymentService.pay(
-                "o1", new BigDecimal("25.00"));
+                "o1", new BigDecimal("30.00"));
 
         assertThrows(
                 IllegalStateException.class,
                 () -> order.setStatus(OrderStatus.CANCELLED));
 
         assertEquals(OrderStatus.PENDING, order.getStatus());
-        assertEquals(PaymentStatus.PAID, order.getPaymentStatus());
+
+        assertEquals(
+                PaymentStatus.PAID,
+                order.getPaymentStatus());
+
         assertSame(payment, order.getPayment());
     }
 
@@ -186,9 +221,12 @@ public class CashPaymentServiceTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> paymentService.pay(
-                        "unknown", new BigDecimal("25.00")));
+                        "unknown", new BigDecimal("30.00")));
 
-        assertEquals(PaymentStatus.UNPAID, order.getPaymentStatus());
+        assertEquals(
+                PaymentStatus.UNPAID,
+                order.getPaymentStatus());
+
         assertNull(order.getPayment());
     }
 
@@ -197,7 +235,7 @@ public class CashPaymentServiceTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> paymentService.pay(
-                        "   ", new BigDecimal("25.00")));
+                        "   ", new BigDecimal("30.00")));
 
         assertNull(order.getPayment());
     }

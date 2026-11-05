@@ -20,7 +20,8 @@ public class OrderTest {
         customer = new User(
                 "customer1", "customer123", UserRole.CUSTOMER);
 
-        restaurant = new Restaurant("r1", "Pizza Palace", true);
+        restaurant = new Restaurant(
+                "r1", "Pizza Palace", true);
 
         pizza = new MenuItem("m1", "Pizza", 10.5, true);
         fries = new MenuItem("m2", "Fries", 3.0, true);
@@ -36,7 +37,8 @@ public class OrderTest {
                 customer,
                 restaurant,
                 List.of(new OrderItem(pizza, 1)),
-                "Nablus - Main Street");
+                "Downtown",
+                "Main Street, Building 12");
 
         assertEquals("o1", order.getId());
         assertEquals(OrderStatus.PENDING, order.getStatus());
@@ -53,17 +55,32 @@ public class OrderTest {
                 List.of(
                         new OrderItem(pizza, 2),
                         new OrderItem(fries, 3)),
-                "Nablus - Main Street");
+                "Downtown",
+                "Main Street, Building 12");
 
-        // 10.5 * 2 + 3.0 * 3 = 30
+        // Food: 10.5 * 2 + 3.0 * 3 = 30.00
         assertEquals(
                 0,
-                new BigDecimal("30.00").compareTo(order.getTotal()));
+                new BigDecimal("30.00")
+                        .compareTo(order.getSubtotal()));
+
+        // Default distance: 2 km, delivery fee: 5.00
+        assertEquals(
+                0,
+                new BigDecimal("5.00")
+                        .compareTo(order.getDeliveryFee()));
+
+        assertEquals(
+                0,
+                new BigDecimal("35.00")
+                        .compareTo(order.getTotal()));
     }
 
     @Test
     void decimalPricesAreCalculatedExactly() {
-        MenuItem item = new MenuItem("m3", "Small Item", 0.1, true);
+        MenuItem item = new MenuItem(
+                "m3", "Small Item", 0.1, true);
+
         restaurant.addMenuItem(item);
 
         Order order = new Order(
@@ -71,31 +88,45 @@ public class OrderTest {
                 customer,
                 restaurant,
                 List.of(new OrderItem(item, 3)),
-                "Nablus - Main Street");
+                "Downtown",
+                "Main Street, Building 12");
 
         assertEquals(
                 0,
-                new BigDecimal("0.30").compareTo(order.getTotal()));
+                new BigDecimal("0.30")
+                        .compareTo(order.getSubtotal()));
+
+        assertEquals(
+                0,
+                new BigDecimal("5.30")
+                        .compareTo(order.getTotal()));
     }
 
     @Test
     void emptyOrderIsRejected() {
-        assertThrows(IllegalArgumentException.class, () ->
-                new Order(
-                        "o1", customer, restaurant,
-                        List.of(), "Nablus - Main Street"));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Order(
+                        "o1",
+                        customer,
+                        restaurant,
+                        List.of(),
+                        "Downtown",
+                        "Main Street, Building 12"));
     }
 
     @Test
     void zeroQuantityIsRejected() {
-        assertThrows(IllegalArgumentException.class, () ->
-                new OrderItem(pizza, 0));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new OrderItem(pizza, 0));
     }
 
     @Test
     void negativeQuantityIsRejected() {
-        assertThrows(IllegalArgumentException.class, () ->
-                new OrderItem(pizza, -2));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new OrderItem(pizza, -2));
     }
 
     @Test
@@ -105,8 +136,9 @@ public class OrderTest {
 
         restaurant.addMenuItem(unavailable);
 
-        assertThrows(IllegalArgumentException.class, () ->
-                new OrderItem(unavailable, 1));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new OrderItem(unavailable, 1));
     }
 
     @Test
@@ -114,31 +146,46 @@ public class OrderTest {
         MenuItem foreignItem = new MenuItem(
                 "m5", "Burger", 8.0, true);
 
-        assertThrows(IllegalArgumentException.class, () ->
-                new Order(
-                        "o1", customer, restaurant,
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Order(
+                        "o1",
+                        customer,
+                        restaurant,
                         List.of(new OrderItem(foreignItem, 1)),
-                        "Nablus - Main Street"));
+                        "Downtown",
+                        "Main Street, Building 12"));
     }
 
     @Test
     void closedRestaurantIsRejected() {
-        Restaurant closed = new Restaurant("r2", "Closed Diner", false);
+        Restaurant closed = new Restaurant(
+                "r2", "Closed Diner", false);
+
         closed.addMenuItem(pizza);
 
-        assertThrows(IllegalArgumentException.class, () ->
-                new Order(
-                        "o1", customer, closed,
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Order(
+                        "o1",
+                        customer,
+                        closed,
                         List.of(new OrderItem(pizza, 1)),
-                        "Nablus - Main Street"));
+                        "Downtown",
+                        "Main Street, Building 12"));
     }
 
     @Test
     void blankAddressIsRejected() {
-        assertThrows(IllegalArgumentException.class, () ->
-                new Order(
-                        "o1", customer, restaurant,
-                        List.of(new OrderItem(pizza, 1)), "   "));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Order(
+                        "o1",
+                        customer,
+                        restaurant,
+                        List.of(new OrderItem(pizza, 1)),
+                        "Downtown",
+                        "   "));
     }
 
     @Test
@@ -146,11 +193,15 @@ public class OrderTest {
         User manager = new User(
                 "manager1", "manager123", UserRole.MANAGER);
 
-        assertThrows(IllegalArgumentException.class, () ->
-                new Order(
-                        "o1", manager, restaurant,
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Order(
+                        "o1",
+                        manager,
+                        restaurant,
                         List.of(new OrderItem(pizza, 1)),
-                        "Nablus - Main Street"));
+                        "Downtown",
+                        "Main Street, Building 12"));
     }
 
     @Test
@@ -160,9 +211,11 @@ public class OrderTest {
                 customer,
                 restaurant,
                 List.of(new OrderItem(pizza, 1)),
-                "Nablus - Main Street");
+                "Downtown",
+                "Main Street, Building 12");
 
-        assertThrows(UnsupportedOperationException.class, () ->
-                order.getItems().clear());
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> order.getItems().clear());
     }
 }
