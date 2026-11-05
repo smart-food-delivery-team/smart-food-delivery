@@ -6,11 +6,15 @@ import java.util.Arrays;
 
 import javax.swing.*;
 
-import com.fooddelivery.domain.Driver;
+import com.fooddelivery.domain.BicycleDriver;
+import com.fooddelivery.domain.CarDriver;
+import com.fooddelivery.domain.ElectricVehicleDriver;
 import com.fooddelivery.domain.MenuItem;
+import com.fooddelivery.domain.MotorcycleDriver;
 import com.fooddelivery.domain.Restaurant;
 import com.fooddelivery.domain.User;
 import com.fooddelivery.domain.UserRole;
+import com.fooddelivery.observer.ConsoleOrderObserver;
 import com.fooddelivery.observer.NotificationManager;
 import com.fooddelivery.persistence.DriverRepository;
 import com.fooddelivery.persistence.OrderRepository;
@@ -20,7 +24,6 @@ import com.fooddelivery.service.AuthService;
 import com.fooddelivery.service.DriverAssignmentService;
 import com.fooddelivery.service.OrderService;
 import com.fooddelivery.service.RestaurantService;
-import com.fooddelivery.observer.ConsoleOrderObserver;
 
 public class LoginFrame extends JFrame {
 
@@ -53,7 +56,9 @@ public class LoginFrame extends JFrame {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
-        JPanel form = new JPanel(new GridLayout(3, 2, 10, 15));
+        JPanel form = new JPanel(
+                new GridLayout(3, 2, 10, 15));
+
         form.setBorder(
                 BorderFactory.createEmptyBorder(25, 25, 25, 25));
 
@@ -137,7 +142,8 @@ public class LoginFrame extends JFrame {
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
-            UserRepository userRepository = new UserRepository();
+            UserRepository userRepository =
+                    new UserRepository();
 
             userRepository.add(new User(
                     "customer1",
@@ -189,27 +195,58 @@ public class LoginFrame extends JFrame {
             OrderRepository orderRepository =
                     new OrderRepository();
 
-            NotificationManager notificationManager = new NotificationManager();
-            notificationManager.addObserver(new ConsoleOrderObserver());
+            NotificationManager notificationManager =
+                    new NotificationManager();
 
-         
-         OrderService orderService = new OrderService(
-                 orderRepository, restaurantRepository, notificationManager);
+            notificationManager.addObserver(
+                    new ConsoleOrderObserver());
+
+            OrderService orderService = new OrderService(
+                    orderRepository,
+                    restaurantRepository,
+                    notificationManager);
 
             DriverRepository driverRepository =
                     new DriverRepository();
 
-            driverRepository.add(new Driver(
-                    "d1", "Ahmad", 2, 0, 10));
+            driverRepository.add(new BicycleDriver(
+                    "d1",
+                    "Ahmad",
+                    2, 0,
+                    15,
+                    5,
+                    6));
 
-            driverRepository.add(new Driver(
-                    "d2", "Omar", 4, 0, 40));
+            driverRepository.add(new MotorcycleDriver(
+                    "d2",
+                    "Omar",
+                    4, 0,
+                    40,
+                    15,
+                    12));
 
-            driverRepository.add(new Driver(
-                    "d3", "Ali", 8, 0, 30));
+            driverRepository.add(new CarDriver(
+                    "d3",
+                    "Ali",
+                    8, 0,
+                    50,
+                    50,
+                    40));
 
-            DriverAssignmentService assignmentService = new DriverAssignmentService(
-                    driverRepository, orderRepository, notificationManager);
+            driverRepository.add(new ElectricVehicleDriver(
+                    "d4",
+                    "Sami",
+                    1, 0,
+                    45,
+                    50,
+                    30,
+                    1));
+
+            DriverAssignmentService assignmentService =
+                    new DriverAssignmentService(
+                            driverRepository,
+                            orderRepository,
+                            notificationManager);
 
             LoginFrame frame = new LoginFrame(
                     authService,

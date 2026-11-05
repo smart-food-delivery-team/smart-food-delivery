@@ -17,6 +17,8 @@ public class Order {
 
     private final String deliveryZone;
     private final String deliveryAddress;
+    private final double deliveryDistanceKm;
+    private final int totalItemQuantity;
 
     private final BigDecimal subtotal;
     private final BigDecimal deliveryFee;
@@ -131,6 +133,7 @@ public class Order {
         List<MenuItem> restaurantMenu = restaurant.getMenu();
 
         BigDecimal calculatedSubtotal = BigDecimal.ZERO;
+        int calculatedQuantity = 0;
 
         for (OrderItem item : copiedItems) {
             if (item == null) {
@@ -150,6 +153,16 @@ public class Order {
 
             calculatedSubtotal = calculatedSubtotal.add(
                     item.getSubtotal());
+
+            try {
+                calculatedQuantity = Math.addExact(
+                        calculatedQuantity,
+                        item.getQuantity());
+
+            } catch (ArithmeticException error) {
+                throw new IllegalArgumentException(
+                        "Total item quantity is too large.");
+            }
         }
 
         BigDecimal calculatedDeliveryFee =
@@ -165,7 +178,8 @@ public class Order {
                 calculatedSubtotal,
                 calculatedDeliveryFee);
 
-        if (calculatedTotal == null || calculatedTotal.signum() < 0) {
+        if (calculatedTotal == null
+                || calculatedTotal.signum() < 0) {
             throw new IllegalArgumentException(
                     "Order total must not be null or negative.");
         }
@@ -177,6 +191,8 @@ public class Order {
 
         this.deliveryZone = deliveryZone.trim();
         this.deliveryAddress = deliveryAddress.trim();
+        this.deliveryDistanceKm = distanceKm;
+        this.totalItemQuantity = calculatedQuantity;
 
         this.subtotal = calculatedSubtotal;
         this.deliveryFee = calculatedDeliveryFee;
@@ -207,6 +223,14 @@ public class Order {
 
     public String getDeliveryAddress() {
         return deliveryAddress;
+    }
+
+    public double getDeliveryDistanceKm() {
+        return deliveryDistanceKm;
+    }
+
+    public int getTotalItemQuantity() {
+        return totalItemQuantity;
     }
 
     public BigDecimal getSubtotal() {
@@ -294,6 +318,14 @@ public class Order {
                     "Driver is not available.");
         }
 
+        if (!driver.canDeliver(
+                deliveryDistanceKm, totalItemQuantity)) {
+
+            throw new IllegalStateException(
+                    "Driver cannot deliver this order because "
+                            + "of distance, capacity or remaining range.");
+        }
+
         driver.markBusy();
         assignedDriver = driver;
     }
@@ -304,7 +336,8 @@ public class Order {
                     "Order status is required.");
         }
 
-        if (nextStatus == OrderStatus.CANCELLED && payment != null) {
+        if (nextStatus == OrderStatus.CANCELLED
+                && payment != null) {
             throw new IllegalStateException(
                     "Cannot cancel a paid order without a refund.");
         }

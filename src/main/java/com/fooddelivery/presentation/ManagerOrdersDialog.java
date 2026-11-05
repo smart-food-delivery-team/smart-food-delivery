@@ -35,7 +35,10 @@ public class ManagerOrdersDialog extends JDialog {
                             "Status",
                             "Total",
                             "Payment",
-                            "Driver"
+                            "Distance (km)",
+                            "Item Quantity",
+                            "Driver",
+                            "Driver Type"
                     },
                     0) {
 
@@ -72,14 +75,34 @@ public class ManagerOrdersDialog extends JDialog {
 
         this.orderRepository = orderRepository;
 
-        setSize(1100, 500);
+        setSize(1200, 520);
         setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(owner);
 
         JTable table = new JTable(model);
+
         table.setFillsViewportHeight(true);
         table.setSelectionMode(
                 ListSelectionModel.SINGLE_SELECTION);
+
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+
+        for (int column = 0;
+                column < table.getColumnCount();
+                column++) {
+
+            table.getColumnModel().getColumn(column)
+                    .setPreferredWidth(125);
+        }
+
+        table.getColumnModel().getColumn(0)
+                .setPreferredWidth(280);
+
+        table.getColumnModel().getColumn(3)
+                .setPreferredWidth(160);
+
+        table.getColumnModel().getColumn(9)
+                .setPreferredWidth(170);
 
         JComboBox<String> strategyBox = new JComboBox<>(
                 new String[] {
@@ -108,7 +131,12 @@ public class ManagerOrdersDialog extends JDialog {
 
                 JOptionPane.showMessageDialog(
                         this,
-                        "Assigned driver: " + driver.getName());
+                        "Assigned driver: " + driver.getName()
+                                + "\nType: " + driver.getType()
+                                + "\nDelivery distance: "
+                                + order.getDeliveryDistanceKm() + " km"
+                                + "\nItem quantity: "
+                                + order.getTotalItemQuantity());
 
             } catch (IllegalArgumentException
                     | IllegalStateException error) {
@@ -172,9 +200,10 @@ public class ManagerOrdersDialog extends JDialog {
 
                 try {
                     amountReceived = new BigDecimal(input.trim());
+
                 } catch (NumberFormatException error) {
                     showError(
-                            "Enter a valid amount, for example 25.00.");
+                            "Enter a valid amount, for example 30.00.");
                     return;
                 }
 
@@ -235,11 +264,13 @@ public class ManagerOrdersDialog extends JDialog {
         controlsPanel.add(navigationPanel);
 
         JPanel mainPanel = new JPanel(new BorderLayout(10, 10));
+
         mainPanel.setBorder(
                 BorderFactory.createEmptyBorder(15, 15, 15, 15));
 
         mainPanel.add(
-                new JScrollPane(table), BorderLayout.CENTER);
+                new JScrollPane(table),
+                BorderLayout.CENTER);
 
         mainPanel.add(controlsPanel, BorderLayout.SOUTH);
 
@@ -257,6 +288,7 @@ public class ManagerOrdersDialog extends JDialog {
         }
 
         int modelRow = table.convertRowIndexToModel(selectedRow);
+
         String orderId = (String) model.getValueAt(modelRow, 0);
 
         return orderRepository.findById(orderId)
@@ -277,7 +309,14 @@ public class ManagerOrdersDialog extends JDialog {
                     order.getStatus(),
                     order.getTotal().toPlainString(),
                     order.getPaymentStatus(),
-                    driver == null ? "Not assigned" : driver.getName()
+                    order.getDeliveryDistanceKm(),
+                    order.getTotalItemQuantity(),
+                    driver == null
+                            ? "Not assigned"
+                            : driver.getName(),
+                    driver == null
+                            ? "-"
+                            : driver.getType()
             });
         }
     }

@@ -1,5 +1,6 @@
 package com.fooddelivery.service;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import com.fooddelivery.domain.Driver;
@@ -15,14 +16,17 @@ public class DriverAssignmentService {
 
     private final DriverRepository driverRepository;
     private final OrderRepository orderRepository;
-    private final NotificationManager notificationManager; // 1. إضافة متغير مدير الإشعارات
+    private final NotificationManager notificationManager;
 
     public DriverAssignmentService(
             DriverRepository driverRepository,
             OrderRepository orderRepository,
-            NotificationManager notificationManager) { // 2. حقنه عبر الـ Constructor
+            NotificationManager notificationManager) {
 
-        if (driverRepository == null || orderRepository == null || notificationManager == null) {
+        if (driverRepository == null
+                || orderRepository == null
+                || notificationManager == null) {
+
             throw new IllegalArgumentException(
                     "Driver, order repositories and notification manager are required.");
         }
@@ -64,12 +68,20 @@ public class DriverAssignmentService {
                             + order.getStatus() + ".");
         }
 
-        List<Driver> eligibleDrivers =
-                driverRepository.findAvailable();
+        List<Driver> eligibleDrivers = new ArrayList<>();
+
+        for (Driver driver : driverRepository.findAvailable()) {
+            if (driver.canDeliver(
+                    order.getDeliveryDistanceKm(),
+                    order.getTotalItemQuantity())) {
+
+                eligibleDrivers.add(driver);
+            }
+        }
 
         if (eligibleDrivers.isEmpty()) {
             throw new IllegalStateException(
-                    "No available drivers.");
+                    "No eligible available drivers for this order.");
         }
 
         Restaurant restaurant = order.getRestaurant();
@@ -81,17 +93,18 @@ public class DriverAssignmentService {
 
         if (selectedDriver == null
                 || !eligibleDrivers.contains(selectedDriver)
-                || !selectedDriver.isAvailable()) {
+                || !selectedDriver.canDeliver(
+                        order.getDeliveryDistanceKm(),
+                        order.getTotalItemQuantity())) {
 
             throw new IllegalStateException(
                     "Strategy did not select an eligible available driver.");
         }
 
-        // تنفيذ تعيين السائق بنجاح
         order.assignDriver(selectedDriver);
 
-        // 3. إرسال إشعار تعيين السائق عبر الـ Observer Pattern فور نجاح العملية
-        notificationManager.notifyDriverAssigned(order, selectedDriver);
+        notificationManager.notifyDriverAssigned(
+                order, selectedDriver);
 
         return selectedDriver;
     }

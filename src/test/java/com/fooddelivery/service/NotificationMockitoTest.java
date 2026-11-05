@@ -10,6 +10,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.fooddelivery.domain.BicycleDriver;
 import com.fooddelivery.domain.Driver;
 import com.fooddelivery.domain.Order;
 import com.fooddelivery.domain.OrderStatus;
@@ -57,11 +58,13 @@ public class NotificationMockitoTest {
         Restaurant restaurant = new Restaurant(
                 "r1", "Test Restaurant", true, 3, 5);
 
-        Driver driver = new Driver(
-                "d1", "Ahmad", 2, 0, 30);
+        Driver driver = new BicycleDriver(
+                "d1", "Ahmad", 2, 0, 15, 5, 6);
 
         when(order.getStatus()).thenReturn(OrderStatus.CONFIRMED);
         when(order.getRestaurant()).thenReturn(restaurant);
+        when(order.getDeliveryDistanceKm()).thenReturn(2.0);
+        when(order.getTotalItemQuantity()).thenReturn(3);
 
         when(orderRepository.findById("o1"))
                 .thenReturn(Optional.of(order));
@@ -79,7 +82,9 @@ public class NotificationMockitoTest {
         assertSame(driver, selected);
 
         verify(strategy).selectDriver(
-                anyList(), eq(3.0), eq(5.0));
+                eq(List.of(driver)),
+                eq(3.0),
+                eq(5.0));
 
         var sequence = inOrder(order, notificationManager);
 
@@ -102,10 +107,12 @@ public class NotificationMockitoTest {
 
         assertThrows(
                 IllegalStateException.class,
-                () -> assignmentService.assignDriver("o1", strategy));
+                () -> assignmentService.assignDriver(
+                        "o1", strategy));
 
         verify(order, never()).assignDriver(any());
         verifyNoInteractions(notificationManager);
+        verifyNoInteractions(strategy);
     }
 
     @Test
@@ -122,10 +129,41 @@ public class NotificationMockitoTest {
 
         assertThrows(
                 IllegalStateException.class,
-                () -> assignmentService.assignDriver("o1", strategy));
+                () -> assignmentService.assignDriver(
+                        "o1", strategy));
 
         verify(order, never()).assignDriver(any());
         verifyNoInteractions(notificationManager);
+        verifyNoInteractions(strategy);
+    }
+
+    @Test
+    void ineligibleDriverDoesNotGenerateNotification() {
+        Order order = mock(Order.class);
+
+        Driver bicycle = new BicycleDriver(
+                "b1", "Ahmad", 0, 0, 15, 5, 6);
+
+        when(order.getStatus()).thenReturn(OrderStatus.CONFIRMED);
+        when(order.getDeliveryDistanceKm()).thenReturn(10.0);
+        when(order.getTotalItemQuantity()).thenReturn(2);
+
+        when(orderRepository.findById("o1"))
+                .thenReturn(Optional.of(order));
+
+        when(driverRepository.findAvailable())
+                .thenReturn(List.of(bicycle));
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> assignmentService.assignDriver(
+                        "o1", strategy));
+
+        assertTrue(bicycle.isAvailable());
+
+        verify(order, never()).assignDriver(any());
+        verifyNoInteractions(notificationManager);
+        verifyNoInteractions(strategy);
     }
 
     @Test
@@ -145,7 +183,8 @@ public class NotificationMockitoTest {
         sequence.verify(order).setStatus(OrderStatus.CONFIRMED);
 
         sequence.verify(notificationManager)
-                .notifyStatusChanged(order, OrderStatus.CONFIRMED);
+                .notifyStatusChanged(
+                        order, OrderStatus.CONFIRMED);
 
         verifyNoMoreInteractions(notificationManager);
     }
