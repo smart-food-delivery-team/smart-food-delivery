@@ -1,0 +1,64 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 5
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam classFontSize 14
+skinparam classAttributeFontSize 12
+skinparam classBackgroundColor #F3F7FC
+skinparam classBorderColor #345777
+skinparam classHeaderBackgroundColor #DAE8F4
+skinparam ArrowColor #45617B
+skinparam packageBorderColor #BACADA
+skinparam packageBackgroundColor #FAFCFF
+skinparam nodesep 35
+skinparam ranksep 45
+hide empty members
+interface "PricingStrategy" as PricingStrategy {
++applyPricing(subtotal: BigDecimal, deliveryFee: BigDecimal): BigDecimal
+}
+class "PricingStrategy.\nRegularPricingStrategy" as PricingStrategy_RegularPricingStrategy {
++applyPricing(subtotal: BigDecimal, deliveryFee: BigDecimal): BigDecimal
+}
+class "PricingStrategy.\nFastDeliveryPricingStrategy" as PricingStrategy_FastDeliveryPricingStrategy {
+-expressFee: BigDecimal
++FastDeliveryPricingStrategy(...)
++applyPricing(subtotal: BigDecimal, deliveryFee: BigDecimal): BigDecimal
+}
+class "PricingStrategy.\nDiscountPricingStrategy" as PricingStrategy_DiscountPricingStrategy {
+-discountAmount: BigDecimal
+-minSubtotalForDiscount: BigDecimal
++DiscountPricingStrategy(...)
++applyPricing(subtotal: BigDecimal, deliveryFee: BigDecimal): BigDecimal
+}
+class "AutomaticPricingStrategy" as AutomaticPricingStrategy {
+-discountStrategy: PricingStrategy
+-peakHoursStrategy: PricingStrategy
++AutomaticPricingStrategy()
++applyPricing(subtotal: BigDecimal, deliveryFee: BigDecimal): BigDecimal
+}
+class "PeakHoursPricingStrategy" as PeakHoursPricingStrategy {
+-timeProvider: TimeProvider
+-peakSurcharge: BigDecimal
++PeakHoursPricingStrategy(...)
++applyPricing(subtotal: BigDecimal, deliveryFee: BigDecimal): BigDecimal
+}
+interface "TimeProvider" as TimeProvider {
+}
+class "Order" as Order <<reference>> #F1F1F1
+PricingStrategy_RegularPricingStrategy ..|> PricingStrategy
+PricingStrategy_FastDeliveryPricingStrategy ..|> PricingStrategy
+PricingStrategy_DiscountPricingStrategy ..|> PricingStrategy
+PeakHoursPricingStrategy ..|> PricingStrategy
+AutomaticPricingStrategy ..|> PricingStrategy
+Order ..> PricingStrategy : constructor policy
+PricingStrategy +-- PricingStrategy_RegularPricingStrategy : nested type
+PricingStrategy +-- PricingStrategy_FastDeliveryPricingStrategy : nested type
+PricingStrategy +-- PricingStrategy_DiscountPricingStrategy : nested type
+AutomaticPricingStrategy --> PricingStrategy : discountStrategy / peakHoursStrategy
+AutomaticPricingStrategy ..> PricingStrategy_DiscountPricingStrategy : creates
+AutomaticPricingStrategy ..> PeakHoursPricingStrategy : creates
+PeakHoursPricingStrategy --> TimeProvider
+@enduml

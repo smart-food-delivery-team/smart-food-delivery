@@ -1,0 +1,45 @@
+@startuml
+!pragma layout smetana
+left to right direction
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 5
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam classFontSize 14
+skinparam classAttributeFontSize 12
+skinparam classBackgroundColor #F3F7FC
+skinparam classBorderColor #345777
+skinparam classHeaderBackgroundColor #DAE8F4
+skinparam ArrowColor #45617B
+skinparam packageBorderColor #BACADA
+skinparam packageBackgroundColor #FAFCFF
+skinparam nodesep 35
+skinparam ranksep 45
+hide empty members
+interface "DeliveryFeeStrategy" as DeliveryFeeStrategy {
++calculateDeliveryFee(distanceKm: double): BigDecimal
+}
+class "DistanceBasedDeliveryFeeStrategy" as DistanceBasedDeliveryFeeStrategy {
++calculateDeliveryFee(distanceKm: double): BigDecimal
+}
+interface "DriverSelectionStrategy" as DriverSelectionStrategy {
++selectDriver(...): Driver
+}
+class "NearestDriverStrategy" as NearestDriverStrategy {
++selectDriver(...): Driver
+}
+class "FastestDriverStrategy" as FastestDriverStrategy {
++selectDriver(...): Driver
+}
+class "Driver" as Driver <<reference>> #F1F1F1
+class "Order" as Order <<reference>> #F1F1F1
+class "DriverAssignmentService" as DriverAssignmentService <<reference>> #F1F1F1
+NearestDriverStrategy ..|> DriverSelectionStrategy
+DistanceBasedDeliveryFeeStrategy ..|> DeliveryFeeStrategy
+FastestDriverStrategy ..|> DriverSelectionStrategy
+DriverAssignmentService ..> DriverSelectionStrategy : uses selected policy
+Order ..> DeliveryFeeStrategy : constructor policy
+NearestDriverStrategy ..> Driver
+FastestDriverStrategy ..> Driver
+@enduml

@@ -1,0 +1,95 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 5
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam classFontSize 14
+skinparam classAttributeFontSize 12
+skinparam classBackgroundColor #F3F7FC
+skinparam classBorderColor #345777
+skinparam classHeaderBackgroundColor #DAE8F4
+skinparam ArrowColor #45617B
+skinparam packageBorderColor #BACADA
+skinparam packageBackgroundColor #FAFCFF
+skinparam nodesep 35
+skinparam ranksep 45
+hide empty members
+class "Order" as Order {
+-id: String
+-customer: User
+-restaurant: Restaurant
+-items: List<OrderItem>
+-deliveryZone: String
+-deliveryAddress: String
+-deliveryDistanceKm: double
+-totalItemQuantity: int
+-subtotal: BigDecimal
+-deliveryFee: BigDecimal
+-total: BigDecimal
+-status: OrderStatus
+-assignedDriver: Driver
+-payment: Payment
++Order(...)
++recordPayment(newPayment: Payment): void
++assignDriver(driver: Driver): void
++setStatus(nextStatus: OrderStatus): void
+}
+class "StandardOrder" as StandardOrder {
++StandardOrder(...)
+}
+class "ExpressOrder" as ExpressOrder {
+-expressFee: BigDecimal
++ExpressOrder(...)
+}
+class "ScheduledOrder" as ScheduledOrder {
+-scheduledDeliveryTime: LocalDateTime
++ScheduledOrder(...)
+}
+class "Payment" as Payment {
+-id: String
+-orderId: String
+-amountDue: BigDecimal
+-amountReceived: BigDecimal
+-change: BigDecimal
++Payment(...)
+}
+enum "OrderStatus" as OrderStatus {
+PENDING
+CONFIRMED
+PREPARING
+READY
+OUT_FOR_DELIVERY
+DELIVERED
+CANCELLED
+}
+enum "OrderType" as OrderType {
+STANDARD
+EXPRESS
+SCHEDULED
+}
+enum "PaymentStatus" as PaymentStatus {
+UNPAID
+PAID
+}
+class "User" as User <<reference>> #F1F1F1
+class "Restaurant" as Restaurant <<reference>> #F1F1F1
+class "OrderItem" as OrderItem <<reference>> #F1F1F1
+class "Driver" as Driver <<reference>> #F1F1F1
+interface "PricingStrategy" as PricingStrategy <<reference>> #F1F1F1
+interface "DeliveryFeeStrategy" as DeliveryFeeStrategy <<reference>> #F1F1F1
+ScheduledOrder --|> Order
+ExpressOrder --|> Order
+StandardOrder --|> Order
+Order "1" *-- "1..*" OrderItem : items
+Order "0..*" --> "1" User : customer
+Order "0..*" --> "1" Restaurant : restaurant
+Order "0..*" --> "0..1" Driver : assignedDriver
+Order "1" --> "0..1" Payment : payment
+Order --> OrderStatus
+Order ..> OrderType
+Payment ..> PaymentStatus
+Order ..> PricingStrategy : constructor policy
+Order ..> DeliveryFeeStrategy : constructor policy
+@enduml

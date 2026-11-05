@@ -1,0 +1,60 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 5
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam classFontSize 14
+skinparam classAttributeFontSize 12
+skinparam classBackgroundColor #F3F7FC
+skinparam classBorderColor #345777
+skinparam classHeaderBackgroundColor #DAE8F4
+skinparam ArrowColor #45617B
+skinparam packageBorderColor #BACADA
+skinparam packageBackgroundColor #FAFCFF
+skinparam nodesep 35
+skinparam ranksep 45
+hide empty members
+interface "OrderObserver" as OrderObserver {
++onOrderStatusChanged(order: Order, newStatus: OrderStatus): void
++onDriverAssigned(order: Order, driver: Driver): void
+}
+class "NotificationManager" as NotificationManager {
+-observers: List<OrderObserver>
++addObserver(observer: OrderObserver): void
++removeObserver(observer: OrderObserver): void
++notifyStatusChanged(order: Order, newStatus: OrderStatus): void
++notifyDriverAssigned(order: Order, driver: Driver): void
+}
+class "ConsoleOrderObserver" as ConsoleOrderObserver {
++onOrderStatusChanged(order: Order, newStatus: OrderStatus): void
++onDriverAssigned(order: Order, driver: Driver): void
+}
+class "EmailOrderObserver" as EmailOrderObserver {
+-emailService: EmailService
+-customerEmails: Map<String, String>
+-executor: Executor
++EmailOrderObserver(...)
++onOrderStatusChanged(order: Order, newStatus: OrderStatus): void
++onDriverAssigned(order: Order, driver: Driver): void
+}
+interface "EmailService" as EmailService {
++sendEmail(...): void
+}
+class "SmtpEmailService" as SmtpEmailService {
+-session: Session
+-senderAddress: InternetAddress
++SmtpEmailService(...)
++sendEmail(...): void
+}
+class "Order" as Order <<reference>> #F1F1F1
+class "Driver" as Driver <<reference>> #F1F1F1
+EmailOrderObserver ..|> OrderObserver
+ConsoleOrderObserver ..|> OrderObserver
+SmtpEmailService ..|> EmailService
+NotificationManager "1" o-- "0..*" OrderObserver : observers
+EmailOrderObserver --> EmailService
+OrderObserver ..> Order : event data
+OrderObserver ..> Driver : event data
+@enduml

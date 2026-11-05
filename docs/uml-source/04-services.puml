@@ -1,0 +1,82 @@
+@startuml
+!pragma layout smetana
+left to right direction
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 5
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam classFontSize 14
+skinparam classAttributeFontSize 12
+skinparam classBackgroundColor #F3F7FC
+skinparam classBorderColor #345777
+skinparam classHeaderBackgroundColor #DAE8F4
+skinparam ArrowColor #45617B
+skinparam packageBorderColor #BACADA
+skinparam packageBackgroundColor #FAFCFF
+skinparam nodesep 35
+skinparam ranksep 45
+hide empty members
+class "AuthService" as AuthService {
+-userRepository: UserRepository
++AuthService(...)
++login(username: String, password: String): User
+}
+class "RestaurantService" as RestaurantService {
+-repository: RestaurantRepository
++RestaurantService(...)
+}
+class "OrderService" as OrderService {
+-orderRepository: OrderRepository
+-restaurantRepository: RestaurantRepository
+-notificationManager: NotificationManager
+-clock: Clock
+-driverRepository: DriverRepository
++OrderService(...)
++placeOrder(...): Order
++placeExpressOrder(...): Order
++placeScheduledOrder(...): Order
++placeOrderDirectly(order: Order): void
++placeOrderDirectly1(order: Order): Order
++calculateDistanceForZone(zone: String): double
++confirmOrder(order: Order): void
++startPreparing(order: Order): void
++cancelOrder(order: Order): void
++updateOrderStatus(order: Order, nextStatus: OrderStatus): void
+}
+class "DriverAssignmentService" as DriverAssignmentService {
+-driverRepository: DriverRepository
+-orderRepository: OrderRepository
+-notificationManager: NotificationManager
++DriverAssignmentService(...)
++assignDriver(orderId: String, strategy: DriverSelectionStrategy): Driver
+}
+class "CashPaymentService" as CashPaymentService {
+-orderRepository: OrderRepository
++CashPaymentService(...)
++pay(orderId: String, amountReceived: BigDecimal): Payment
+}
+interface "PaymentService" as PaymentService {
++pay(orderId: String, amountReceived: BigDecimal): Payment
+}
+class "UserRepository" as UserRepository <<reference>> #F1F1F1
+class "RestaurantRepository" as RestaurantRepository <<reference>> #F1F1F1
+class "OrderRepository" as OrderRepository <<reference>> #F1F1F1
+class "DriverRepository" as DriverRepository <<reference>> #F1F1F1
+class "NotificationManager" as NotificationManager <<reference>> #F1F1F1
+interface "DriverSelectionStrategy" as DriverSelectionStrategy <<reference>> #F1F1F1
+class "Payment" as Payment <<reference>> #F1F1F1
+CashPaymentService ..|> PaymentService
+AuthService --> UserRepository
+RestaurantService --> RestaurantRepository
+OrderService --> OrderRepository
+OrderService --> RestaurantRepository
+OrderService --> NotificationManager
+OrderService --> "0..1" DriverRepository
+DriverAssignmentService --> DriverRepository
+DriverAssignmentService --> OrderRepository
+DriverAssignmentService --> NotificationManager
+DriverAssignmentService ..> DriverSelectionStrategy : uses selected policy
+CashPaymentService --> OrderRepository
+CashPaymentService ..> Payment : creates
+@enduml

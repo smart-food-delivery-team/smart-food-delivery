@@ -1,0 +1,488 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 5
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam classFontSize 14
+skinparam classAttributeFontSize 12
+skinparam classBackgroundColor #F3F7FC
+skinparam classBorderColor #345777
+skinparam classHeaderBackgroundColor #DAE8F4
+skinparam ArrowColor #45617B
+skinparam packageBorderColor #BACADA
+skinparam packageBackgroundColor #FAFCFF
+skinparam nodesep 35
+skinparam ranksep 45
+hide empty members
+package "com.fooddelivery.domain" {
+class "User" as User {
+-{static} ITERATIONS: int
+-{static} KEY_LENGTH: int
+-{static} RANDOM: SecureRandom
+-username: String
+-passwordSalt: byte[]
+-passwordHash: byte[]
+-role: UserRole
++User(...)
++{static} fromStoredCredentials(...): User
++matchesPassword(candidate: String): boolean
+}
+enum "UserRole" as UserRole {
+CUSTOMER
+MANAGER
+}
+class "ElectricVehicleDriver" as ElectricVehicleDriver {
+-remainingRangeKm: double
++ElectricVehicleDriver(...)
++canDeliver(deliveryDistanceKm: double, totalItemQuantity: int): boolean
+}
+class "MenuItem" as MenuItem {
+-id: String
+-name: String
+-price: double
+-available: boolean
++MenuItem(...)
+}
+enum "DriverType" as DriverType {
+BICYCLE
+MOTORCYCLE
+CAR
+ELECTRIC_VEHICLE
+}
+enum "DriverStatus" as DriverStatus {
+AVAILABLE
+BUSY
+}
+class "MotorcycleDriver" as MotorcycleDriver {
++MotorcycleDriver(...)
+}
+class "Driver" as Driver {
+-id: String
+-name: String
+-x: double
+-y: double
+-speedKmh: double
+-type: DriverType
+-maxDeliveryDistanceKm: double
+-maxOrderItems: int
+-status: DriverStatus
++Driver(...)
++canDeliver(deliveryDistanceKm: double, totalItemQuantity: int): boolean
++markBusy(): void
++markAvailable(): void
+}
+class "CarDriver" as CarDriver {
++CarDriver(...)
+}
+class "Payment" as Payment {
+-id: String
+-orderId: String
+-amountDue: BigDecimal
+-amountReceived: BigDecimal
+-change: BigDecimal
++Payment(...)
+}
+enum "OrderStatus" as OrderStatus {
+PENDING
+CONFIRMED
+PREPARING
+READY
+OUT_FOR_DELIVERY
+DELIVERED
+CANCELLED
+}
+class "ScheduledOrder" as ScheduledOrder {
+-scheduledDeliveryTime: LocalDateTime
++ScheduledOrder(...)
+}
+enum "OrderType" as OrderType {
+STANDARD
+EXPRESS
+SCHEDULED
+}
+class "ExpressOrder" as ExpressOrder {
+-expressFee: BigDecimal
++ExpressOrder(...)
+}
+class "StandardOrder" as StandardOrder {
++StandardOrder(...)
+}
+class "BicycleDriver" as BicycleDriver {
++BicycleDriver(...)
+}
+enum "PaymentStatus" as PaymentStatus {
+UNPAID
+PAID
+}
+class "Order" as Order {
+-id: String
+-customer: User
+-restaurant: Restaurant
+-items: List<OrderItem>
+-deliveryZone: String
+-deliveryAddress: String
+-deliveryDistanceKm: double
+-totalItemQuantity: int
+-subtotal: BigDecimal
+-deliveryFee: BigDecimal
+-total: BigDecimal
+-status: OrderStatus
+-assignedDriver: Driver
+-payment: Payment
++Order(...)
++recordPayment(newPayment: Payment): void
++assignDriver(driver: Driver): void
++setStatus(nextStatus: OrderStatus): void
+}
+class "OrderItem" as OrderItem {
+-menuItem: MenuItem
+-quantity: int
+-unitPrice: BigDecimal
++OrderItem(...)
+}
+class "Restaurant" as Restaurant {
+-id: String
+-name: String
+-open: boolean
+-x: double
+-y: double
+-menu: List<MenuItem>
+-minOrderAmount: double
+-allowedZones: List<String>
++Restaurant(...)
++addMenuItem(item: MenuItem): void
+}
+}
+package "com.fooddelivery.observer" {
+interface "OrderObserver" as OrderObserver {
++onOrderStatusChanged(order: Order, newStatus: OrderStatus): void
++onDriverAssigned(order: Order, driver: Driver): void
+}
+class "NotificationManager" as NotificationManager {
+-observers: List<OrderObserver>
++addObserver(observer: OrderObserver): void
++removeObserver(observer: OrderObserver): void
++notifyStatusChanged(order: Order, newStatus: OrderStatus): void
++notifyDriverAssigned(order: Order, driver: Driver): void
+}
+class "EmailOrderObserver" as EmailOrderObserver {
+-emailService: EmailService
+-customerEmails: Map<String, String>
+-executor: Executor
++EmailOrderObserver(...)
++onOrderStatusChanged(order: Order, newStatus: OrderStatus): void
++onDriverAssigned(order: Order, driver: Driver): void
+}
+class "ConsoleOrderObserver" as ConsoleOrderObserver {
++onOrderStatusChanged(order: Order, newStatus: OrderStatus): void
++onDriverAssigned(order: Order, driver: Driver): void
+}
+}
+package "com.fooddelivery.persistence" {
+class "OrderRepository" as OrderRepository {
+-orders: Map<String, Order>
+-storage: TextFileStorage
+-userRepository: UserRepository
+-restaurantRepository: RestaurantRepository
+-driverRepository: DriverRepository
++OrderRepository()
++add(order: Order): void
++findById(id: String): Optional<Order>
++findAll(): List<Order>
++findByCustomerUsername(username: String): List<Order>
++save(): void
+}
+class "OrderRepository.\nRestoreEntry" as OrderRepository_RestoreEntry <<record>> {
+-order: Order
+-status: OrderStatus
+-driverId: String
+-payment: Payment
+}
+class "DriverRepository" as DriverRepository {
+-drivers: Map<String, Driver>
+-storage: TextFileStorage
++DriverRepository()
++add(driver: Driver): void
++findById(id: String): Optional<Driver>
++findAll(): List<Driver>
++findAvailable(): List<Driver>
++save(): void
+}
+class "TextFileStorage" as TextFileStorage {
+-filePath: Path
++TextFileStorage(...)
++readLines(): List<String>
++writeLines(lines: List<String>): void
+}
+class "RestaurantRepository" as RestaurantRepository {
+-restaurants: Map<String, Restaurant>
+-storage: TextFileStorage
++RestaurantRepository()
++add(restaurant: Restaurant): void
++findAll(): List<Restaurant>
++findById(id: String): Optional<Restaurant>
++save(): void
+}
+class "UserRepository" as UserRepository {
+-users: Map<String, User>
+-storage: TextFileStorage
++UserRepository()
++add(user: User): void
++findByUsername(username: String): Optional<User>
++save(): void
+}
+}
+package "com.fooddelivery.presentation" {
+class "CustomerOrdersDialog" as CustomerOrdersDialog {
+-{static} serialVersionUID: long
+-{static} DATE_FORMAT: DateTimeFormatter
++CustomerOrdersDialog(...)
+}
+class "HomeFrame" as HomeFrame {
+-{static} serialVersionUID: long
++HomeFrame(...)
+}
+class "OrderFrame" as OrderFrame {
+-{static} serialVersionUID: long
+-{static} EXPRESS_FEE: BigDecimal
+-{static} DATE_FORMAT: DateTimeFormatter
+-orderService: OrderService
+-deliveryStrategy: DeliveryFeeStrategy
+-discountStrategy: PricingStrategy
+-cart: List<OrderItem>
+-cartModel: DefaultListModel<String>
+-zoneBox: JComboBox<String>
+-typeBox: JComboBox<OrderType>
+-scheduleField: JTextField
+-subtotalLabel: JLabel
+-discountLabel: JLabel
+-deliveryFeeLabel: JLabel
+-peakFeeLabel: JLabel
+-expressFeeLabel: JLabel
+-totalLabel: JLabel
++OrderFrame(...)
+}
+class "ManagerOrdersDialog" as ManagerOrdersDialog {
+-{static} serialVersionUID: long
+-{static} DATE_FORMAT: DateTimeFormatter
+-orderRepository: OrderRepository
+-model: DefaultTableModel
++ManagerOrdersDialog(...)
+}
+class "LoginFrame" as LoginFrame {
+-{static} serialVersionUID: long
+-authService: AuthService
+-restaurantService: RestaurantService
+-orderService: OrderService
+-orderRepository: OrderRepository
+-assignmentService: DriverAssignmentService
+-usernameField: JTextField
+-passwordField: JPasswordField
++LoginFrame(...)
++{static} main(args: String[]): void
+}
+}
+package "com.fooddelivery.service" {
+interface "PaymentService" as PaymentService {
++pay(orderId: String, amountReceived: BigDecimal): Payment
+}
+class "RestaurantService" as RestaurantService {
+-repository: RestaurantRepository
++RestaurantService(...)
+}
+interface "EmailService" as EmailService {
++sendEmail(...): void
+}
+class "OrderService" as OrderService {
+-orderRepository: OrderRepository
+-restaurantRepository: RestaurantRepository
+-notificationManager: NotificationManager
+-clock: Clock
+-driverRepository: DriverRepository
++OrderService(...)
++placeOrder(...): Order
++placeExpressOrder(...): Order
++placeScheduledOrder(...): Order
++placeOrderDirectly(order: Order): void
++placeOrderDirectly1(order: Order): Order
++calculateDistanceForZone(zone: String): double
++confirmOrder(order: Order): void
++startPreparing(order: Order): void
++cancelOrder(order: Order): void
++updateOrderStatus(order: Order, nextStatus: OrderStatus): void
+}
+class "AuthService" as AuthService {
+-userRepository: UserRepository
++AuthService(...)
++login(username: String, password: String): User
+}
+class "DriverAssignmentService" as DriverAssignmentService {
+-driverRepository: DriverRepository
+-orderRepository: OrderRepository
+-notificationManager: NotificationManager
++DriverAssignmentService(...)
++assignDriver(orderId: String, strategy: DriverSelectionStrategy): Driver
+}
+class "CashPaymentService" as CashPaymentService {
+-orderRepository: OrderRepository
++CashPaymentService(...)
++pay(orderId: String, amountReceived: BigDecimal): Payment
+}
+class "SmtpEmailService" as SmtpEmailService {
+-session: Session
+-senderAddress: InternetAddress
++SmtpEmailService(...)
++sendEmail(...): void
+}
+}
+package "com.fooddelivery.strategy" {
+interface "DriverSelectionStrategy" as DriverSelectionStrategy {
++selectDriver(...): Driver
+}
+class "NearestDriverStrategy" as NearestDriverStrategy {
++selectDriver(...): Driver
+}
+interface "PricingStrategy" as PricingStrategy {
++applyPricing(subtotal: BigDecimal, deliveryFee: BigDecimal): BigDecimal
+}
+class "PricingStrategy.\nRegularPricingStrategy" as PricingStrategy_RegularPricingStrategy {
++applyPricing(subtotal: BigDecimal, deliveryFee: BigDecimal): BigDecimal
+}
+class "PricingStrategy.\nFastDeliveryPricingStrategy" as PricingStrategy_FastDeliveryPricingStrategy {
+-expressFee: BigDecimal
++FastDeliveryPricingStrategy(...)
++applyPricing(subtotal: BigDecimal, deliveryFee: BigDecimal): BigDecimal
+}
+class "PricingStrategy.\nDiscountPricingStrategy" as PricingStrategy_DiscountPricingStrategy {
+-discountAmount: BigDecimal
+-minSubtotalForDiscount: BigDecimal
++DiscountPricingStrategy(...)
++applyPricing(subtotal: BigDecimal, deliveryFee: BigDecimal): BigDecimal
+}
+class "PeakHoursPricingStrategy" as PeakHoursPricingStrategy {
+-timeProvider: TimeProvider
+-peakSurcharge: BigDecimal
++PeakHoursPricingStrategy(...)
++applyPricing(subtotal: BigDecimal, deliveryFee: BigDecimal): BigDecimal
+}
+interface "TimeProvider" as TimeProvider {
+}
+interface "DeliveryFeeStrategy" as DeliveryFeeStrategy {
++calculateDeliveryFee(distanceKm: double): BigDecimal
+}
+class "DistanceBasedDeliveryFeeStrategy" as DistanceBasedDeliveryFeeStrategy {
++calculateDeliveryFee(distanceKm: double): BigDecimal
+}
+class "FastestDriverStrategy" as FastestDriverStrategy {
++selectDriver(...): Driver
+}
+class "AutomaticPricingStrategy" as AutomaticPricingStrategy {
+-discountStrategy: PricingStrategy
+-peakHoursStrategy: PricingStrategy
++AutomaticPricingStrategy()
++applyPricing(subtotal: BigDecimal, deliveryFee: BigDecimal): BigDecimal
+}
+}
+ElectricVehicleDriver --|> Driver
+MotorcycleDriver --|> Driver
+CarDriver --|> Driver
+ScheduledOrder --|> Order
+ExpressOrder --|> Order
+StandardOrder --|> Order
+BicycleDriver --|> Driver
+NearestDriverStrategy ..|> DriverSelectionStrategy
+PricingStrategy_RegularPricingStrategy ..|> PricingStrategy
+PricingStrategy_FastDeliveryPricingStrategy ..|> PricingStrategy
+PricingStrategy_DiscountPricingStrategy ..|> PricingStrategy
+PeakHoursPricingStrategy ..|> PricingStrategy
+DistanceBasedDeliveryFeeStrategy ..|> DeliveryFeeStrategy
+FastestDriverStrategy ..|> DriverSelectionStrategy
+AutomaticPricingStrategy ..|> PricingStrategy
+EmailOrderObserver ..|> OrderObserver
+ConsoleOrderObserver ..|> OrderObserver
+CashPaymentService ..|> PaymentService
+SmtpEmailService ..|> EmailService
+Order "1" *-- "1..*" OrderItem : items
+Order "0..*" --> "1" User : customer
+Order "0..*" --> "1" Restaurant : restaurant
+Order "0..*" --> "0..1" Driver : assignedDriver
+Order "1" --> "0..1" Payment : payment
+Restaurant "1" o-- "0..*" MenuItem : menu
+OrderItem "0..*" --> "1" MenuItem : menuItem
+User --> UserRole
+Driver --> DriverType
+Driver --> DriverStatus
+Order --> OrderStatus
+Order ..> OrderType
+Payment ..> PaymentStatus
+UserRepository "1" o-- "0..*" User : stored objects
+UserRepository --> "0..1" TextFileStorage : file mode
+DriverRepository "1" o-- "0..*" Driver : stored objects
+DriverRepository --> "0..1" TextFileStorage : file mode
+RestaurantRepository "1" o-- "0..*" Restaurant : stored objects
+RestaurantRepository --> "0..1" TextFileStorage : file mode
+OrderRepository "1" o-- "0..*" Order : stored objects
+OrderRepository --> "0..1" TextFileStorage : file mode
+OrderRepository --> "0..1" UserRepository : restore references
+OrderRepository --> "0..1" RestaurantRepository : restore references
+OrderRepository --> "0..1" DriverRepository : restore references
+OrderRepository +-- OrderRepository_RestoreEntry : nested record
+AuthService --> UserRepository
+RestaurantService --> RestaurantRepository
+OrderService --> OrderRepository
+OrderService --> RestaurantRepository
+OrderService --> NotificationManager
+OrderService --> "0..1" DriverRepository
+OrderService ..> StandardOrder : creates
+OrderService ..> ExpressOrder : creates
+OrderService ..> ScheduledOrder : creates
+OrderService ..> AutomaticPricingStrategy : creates
+OrderService ..> DistanceBasedDeliveryFeeStrategy : creates
+DriverAssignmentService --> DriverRepository
+DriverAssignmentService --> OrderRepository
+DriverAssignmentService --> NotificationManager
+DriverAssignmentService ..> DriverSelectionStrategy : uses selected policy
+CashPaymentService --> OrderRepository
+CashPaymentService ..> Payment : creates
+Order ..> PricingStrategy : constructor policy
+Order ..> DeliveryFeeStrategy : constructor policy
+PricingStrategy +-- PricingStrategy_RegularPricingStrategy : nested type
+PricingStrategy +-- PricingStrategy_FastDeliveryPricingStrategy : nested type
+PricingStrategy +-- PricingStrategy_DiscountPricingStrategy : nested type
+AutomaticPricingStrategy --> PricingStrategy : discountStrategy / peakHoursStrategy
+AutomaticPricingStrategy ..> PricingStrategy_DiscountPricingStrategy : creates
+AutomaticPricingStrategy ..> PeakHoursPricingStrategy : creates
+PeakHoursPricingStrategy --> TimeProvider
+NearestDriverStrategy ..> Driver
+FastestDriverStrategy ..> Driver
+NotificationManager "1" o-- "0..*" OrderObserver : observers
+EmailOrderObserver --> EmailService
+OrderObserver ..> Order : event data
+OrderObserver ..> Driver : event data
+LoginFrame ..> HomeFrame : opens
+LoginFrame ..> ManagerOrdersDialog : opens
+LoginFrame --> AuthService
+LoginFrame --> RestaurantService
+LoginFrame --> OrderService
+LoginFrame --> OrderRepository
+LoginFrame --> DriverAssignmentService
+HomeFrame ..> OrderFrame : opens
+HomeFrame ..> CustomerOrdersDialog : opens
+HomeFrame ..> User
+HomeFrame ..> RestaurantService
+HomeFrame ..> OrderService
+OrderFrame ..> User
+OrderFrame ..> Restaurant
+OrderFrame ..> RestaurantService
+OrderFrame ..> OrderService
+OrderFrame ..> AutomaticPricingStrategy
+OrderFrame ..> DistanceBasedDeliveryFeeStrategy
+CustomerOrdersDialog ..> User
+CustomerOrdersDialog ..> OrderService
+ManagerOrdersDialog ..> OrderRepository
+ManagerOrdersDialog ..> OrderService
+ManagerOrdersDialog ..> DriverAssignmentService
+ManagerOrdersDialog ..> PaymentService
+@enduml

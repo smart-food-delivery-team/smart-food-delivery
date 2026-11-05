@@ -1,0 +1,66 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 5
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam classFontSize 14
+skinparam classAttributeFontSize 12
+skinparam classBackgroundColor #F3F7FC
+skinparam classBorderColor #345777
+skinparam classHeaderBackgroundColor #DAE8F4
+skinparam ArrowColor #45617B
+skinparam packageBorderColor #BACADA
+skinparam packageBackgroundColor #FAFCFF
+skinparam nodesep 35
+skinparam ranksep 45
+hide empty members
+class "Driver" as Driver {
+-id: String
+-name: String
+-x: double
+-y: double
+-speedKmh: double
+-type: DriverType
+-maxDeliveryDistanceKm: double
+-maxOrderItems: int
+-status: DriverStatus
++Driver(...)
++canDeliver(deliveryDistanceKm: double, totalItemQuantity: int): boolean
++markBusy(): void
++markAvailable(): void
+}
+class "BicycleDriver" as BicycleDriver {
++BicycleDriver(...)
+}
+class "MotorcycleDriver" as MotorcycleDriver {
++MotorcycleDriver(...)
+}
+class "CarDriver" as CarDriver {
++CarDriver(...)
+}
+class "ElectricVehicleDriver" as ElectricVehicleDriver {
+-remainingRangeKm: double
++ElectricVehicleDriver(...)
++canDeliver(deliveryDistanceKm: double, totalItemQuantity: int): boolean
+}
+enum "DriverType" as DriverType {
+BICYCLE
+MOTORCYCLE
+CAR
+ELECTRIC_VEHICLE
+}
+enum "DriverStatus" as DriverStatus {
+AVAILABLE
+BUSY
+}
+class "Order" as Order <<reference>> #F1F1F1
+ElectricVehicleDriver --|> Driver
+MotorcycleDriver --|> Driver
+CarDriver --|> Driver
+BicycleDriver --|> Driver
+Order "0..*" --> "0..1" Driver : assignedDriver
+Driver --> DriverType
+Driver --> DriverStatus
+@enduml

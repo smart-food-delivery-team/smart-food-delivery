@@ -1,0 +1,67 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 5
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam classFontSize 14
+skinparam classAttributeFontSize 12
+skinparam classBackgroundColor #F3F7FC
+skinparam classBorderColor #345777
+skinparam classHeaderBackgroundColor #DAE8F4
+skinparam ArrowColor #45617B
+skinparam packageBorderColor #BACADA
+skinparam packageBackgroundColor #FAFCFF
+skinparam nodesep 35
+skinparam ranksep 45
+hide empty members
+class "User" as User {
+-{static} ITERATIONS: int
+-{static} KEY_LENGTH: int
+-{static} RANDOM: SecureRandom
+-username: String
+-passwordSalt: byte[]
+-passwordHash: byte[]
+-role: UserRole
++User(...)
++{static} fromStoredCredentials(...): User
++matchesPassword(candidate: String): boolean
+}
+enum "UserRole" as UserRole {
+CUSTOMER
+MANAGER
+}
+class "Restaurant" as Restaurant {
+-id: String
+-name: String
+-open: boolean
+-x: double
+-y: double
+-menu: List<MenuItem>
+-minOrderAmount: double
+-allowedZones: List<String>
++Restaurant(...)
++addMenuItem(item: MenuItem): void
+}
+class "MenuItem" as MenuItem {
+-id: String
+-name: String
+-price: double
+-available: boolean
++MenuItem(...)
+}
+class "OrderItem" as OrderItem {
+-menuItem: MenuItem
+-quantity: int
+-unitPrice: BigDecimal
++OrderItem(...)
+}
+class "Order" as Order <<reference>> #F1F1F1
+Order "1" *-- "1..*" OrderItem : items
+Order "0..*" --> "1" User : customer
+Order "0..*" --> "1" Restaurant : restaurant
+Restaurant "1" o-- "0..*" MenuItem : menu
+OrderItem "0..*" --> "1" MenuItem : menuItem
+User --> UserRole
+@enduml

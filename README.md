@@ -268,3 +268,9 @@ are included in the coverage report.
 9. Check the customer email and console notifications.
 10. Restart the application and verify that the saved order,
     payment, total, and driver information are restored.
+    
+## UML Class Diagram
+
+- [UML diagram PDF](docs/class-diagram.pdf)
+- [Detailed diagrams and editable sources](docs/class-diagram.md)
+- [Complete class member reference](docs/class-members.md)

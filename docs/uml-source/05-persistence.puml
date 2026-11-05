@@ -1,0 +1,87 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 5
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam classFontSize 14
+skinparam classAttributeFontSize 12
+skinparam classBackgroundColor #F3F7FC
+skinparam classBorderColor #345777
+skinparam classHeaderBackgroundColor #DAE8F4
+skinparam ArrowColor #45617B
+skinparam packageBorderColor #BACADA
+skinparam packageBackgroundColor #FAFCFF
+skinparam nodesep 35
+skinparam ranksep 45
+hide empty members
+class "UserRepository" as UserRepository {
+-users: Map<String, User>
+-storage: TextFileStorage
++UserRepository()
++add(user: User): void
++findByUsername(username: String): Optional<User>
++save(): void
+}
+class "RestaurantRepository" as RestaurantRepository {
+-restaurants: Map<String, Restaurant>
+-storage: TextFileStorage
++RestaurantRepository()
++add(restaurant: Restaurant): void
++findAll(): List<Restaurant>
++findById(id: String): Optional<Restaurant>
++save(): void
+}
+class "DriverRepository" as DriverRepository {
+-drivers: Map<String, Driver>
+-storage: TextFileStorage
++DriverRepository()
++add(driver: Driver): void
++findById(id: String): Optional<Driver>
++findAll(): List<Driver>
++findAvailable(): List<Driver>
++save(): void
+}
+class "OrderRepository" as OrderRepository {
+-orders: Map<String, Order>
+-storage: TextFileStorage
+-userRepository: UserRepository
+-restaurantRepository: RestaurantRepository
+-driverRepository: DriverRepository
++OrderRepository()
++add(order: Order): void
++findById(id: String): Optional<Order>
++findAll(): List<Order>
++findByCustomerUsername(username: String): List<Order>
++save(): void
+}
+class "OrderRepository.\nRestoreEntry" as OrderRepository_RestoreEntry <<record>> {
+-order: Order
+-status: OrderStatus
+-driverId: String
+-payment: Payment
+}
+class "TextFileStorage" as TextFileStorage {
+-filePath: Path
++TextFileStorage(...)
++readLines(): List<String>
++writeLines(lines: List<String>): void
+}
+class "User" as User <<reference>> #F1F1F1
+class "Restaurant" as Restaurant <<reference>> #F1F1F1
+class "Driver" as Driver <<reference>> #F1F1F1
+class "Order" as Order <<reference>> #F1F1F1
+UserRepository "1" o-- "0..*" User : stored objects
+UserRepository --> "0..1" TextFileStorage : file mode
+DriverRepository "1" o-- "0..*" Driver : stored objects
+DriverRepository --> "0..1" TextFileStorage : file mode
+RestaurantRepository "1" o-- "0..*" Restaurant : stored objects
+RestaurantRepository --> "0..1" TextFileStorage : file mode
+OrderRepository "1" o-- "0..*" Order : stored objects
+OrderRepository --> "0..1" TextFileStorage : file mode
+OrderRepository --> "0..1" UserRepository : restore references
+OrderRepository --> "0..1" RestaurantRepository : restore references
+OrderRepository --> "0..1" DriverRepository : restore references
+OrderRepository +-- OrderRepository_RestoreEntry : nested record
+@enduml

@@ -1,0 +1,61 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 5
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam classFontSize 14
+skinparam classAttributeFontSize 12
+skinparam classBackgroundColor #F3F7FC
+skinparam classBorderColor #345777
+skinparam classHeaderBackgroundColor #DAE8F4
+skinparam ArrowColor #45617B
+skinparam packageBorderColor #BACADA
+skinparam packageBackgroundColor #FAFCFF
+skinparam nodesep 35
+skinparam ranksep 45
+hide empty members
+class "LoginFrame" as LoginFrame {
+-{static} serialVersionUID: long
+-authService: AuthService
+-restaurantService: RestaurantService
+-orderService: OrderService
+-orderRepository: OrderRepository
+-assignmentService: DriverAssignmentService
+-usernameField: JTextField
+-passwordField: JPasswordField
++LoginFrame(...)
++{static} main(args: String[]): void
+}
+class "HomeFrame" as HomeFrame {
+-{static} serialVersionUID: long
++HomeFrame(...)
+}
+class "JFrame" as JFrame <<Java library>> #F2F2F2
+class "AuthService" as AuthService <<reference>> #F1F1F1
+class "RestaurantService" as RestaurantService <<reference>> #F1F1F1
+class "OrderService" as OrderService <<reference>> #F1F1F1
+class "OrderRepository" as OrderRepository <<reference>> #F1F1F1
+class "DriverAssignmentService" as DriverAssignmentService <<reference>> #F1F1F1
+class "User" as User <<reference>> #F1F1F1
+class "OrderFrame" as OrderFrame <<reference>> #F1F1F1
+class "CustomerOrdersDialog" as CustomerOrdersDialog <<reference>> #F1F1F1
+class "ManagerOrdersDialog" as ManagerOrdersDialog <<reference>> #F1F1F1
+HomeFrame --|> JFrame
+LoginFrame --|> JFrame
+LoginFrame ..> HomeFrame : opens
+LoginFrame ..> ManagerOrdersDialog : opens
+LoginFrame --> AuthService
+LoginFrame --> RestaurantService
+LoginFrame --> OrderService
+LoginFrame --> OrderRepository
+LoginFrame --> DriverAssignmentService
+HomeFrame ..> OrderFrame : opens
+HomeFrame ..> CustomerOrdersDialog : opens
+HomeFrame ..> User
+HomeFrame ..> RestaurantService
+HomeFrame ..> OrderService
+LoginFrame --|> JFrame
+HomeFrame --|> JFrame
+@enduml

@@ -1,0 +1,75 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 5
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam classFontSize 14
+skinparam classAttributeFontSize 12
+skinparam classBackgroundColor #F3F7FC
+skinparam classBorderColor #345777
+skinparam classHeaderBackgroundColor #DAE8F4
+skinparam ArrowColor #45617B
+skinparam packageBorderColor #BACADA
+skinparam packageBackgroundColor #FAFCFF
+skinparam nodesep 35
+skinparam ranksep 45
+hide empty members
+class "OrderFrame" as OrderFrame {
+-{static} serialVersionUID: long
+-{static} EXPRESS_FEE: BigDecimal
+-{static} DATE_FORMAT: DateTimeFormatter
+-orderService: OrderService
+-deliveryStrategy: DeliveryFeeStrategy
+-discountStrategy: PricingStrategy
+-cart: List<OrderItem>
+-cartModel: DefaultListModel<String>
+-zoneBox: JComboBox<String>
+-typeBox: JComboBox<OrderType>
+-scheduleField: JTextField
+-subtotalLabel: JLabel
+-discountLabel: JLabel
+-deliveryFeeLabel: JLabel
+-peakFeeLabel: JLabel
+-expressFeeLabel: JLabel
+-totalLabel: JLabel
++OrderFrame(...)
+}
+class "CustomerOrdersDialog" as CustomerOrdersDialog {
+-{static} serialVersionUID: long
+-{static} DATE_FORMAT: DateTimeFormatter
++CustomerOrdersDialog(...)
+}
+class "ManagerOrdersDialog" as ManagerOrdersDialog {
+-{static} serialVersionUID: long
+-{static} DATE_FORMAT: DateTimeFormatter
+-orderRepository: OrderRepository
+-model: DefaultTableModel
++ManagerOrdersDialog(...)
+}
+class "JDialog" as JDialog <<Java library>> #F2F2F2
+class "User" as User <<reference>> #F1F1F1
+class "Restaurant" as Restaurant <<reference>> #F1F1F1
+class "RestaurantService" as RestaurantService <<reference>> #F1F1F1
+class "OrderService" as OrderService <<reference>> #F1F1F1
+class "OrderRepository" as OrderRepository <<reference>> #F1F1F1
+class "DriverAssignmentService" as DriverAssignmentService <<reference>> #F1F1F1
+interface "PaymentService" as PaymentService <<reference>> #F1F1F1
+CustomerOrdersDialog --|> JDialog
+OrderFrame --|> JDialog
+ManagerOrdersDialog --|> JDialog
+OrderFrame ..> User
+OrderFrame ..> Restaurant
+OrderFrame ..> RestaurantService
+OrderFrame ..> OrderService
+CustomerOrdersDialog ..> User
+CustomerOrdersDialog ..> OrderService
+ManagerOrdersDialog ..> OrderRepository
+ManagerOrdersDialog ..> OrderService
+ManagerOrdersDialog ..> DriverAssignmentService
+ManagerOrdersDialog ..> PaymentService
+OrderFrame --|> JDialog
+CustomerOrdersDialog --|> JDialog
+ManagerOrdersDialog --|> JDialog
+@enduml
