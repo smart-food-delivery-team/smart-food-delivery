@@ -1,14 +1,19 @@
 package com.fooddelivery.service;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
+import com.fooddelivery.domain.ExpressOrder;
 import com.fooddelivery.domain.Order;
 import com.fooddelivery.domain.OrderItem;
 import com.fooddelivery.domain.OrderStatus;
 import com.fooddelivery.domain.Restaurant;
+import com.fooddelivery.domain.ScheduledOrder;
+import com.fooddelivery.domain.StandardOrder;
 import com.fooddelivery.domain.User;
 import com.fooddelivery.domain.UserRole;
 import com.fooddelivery.observer.NotificationManager;
@@ -23,23 +28,39 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final RestaurantRepository restaurantRepository;
     private final NotificationManager notificationManager;
+    private final Clock clock;
 
     public OrderService(
             OrderRepository orderRepository,
             RestaurantRepository restaurantRepository,
             NotificationManager notificationManager) {
 
+        this(
+                orderRepository,
+                restaurantRepository,
+                notificationManager,
+                Clock.systemDefaultZone());
+    }
+
+    public OrderService(
+            OrderRepository orderRepository,
+            RestaurantRepository restaurantRepository,
+            NotificationManager notificationManager,
+            Clock clock) {
+
         if (orderRepository == null
                 || restaurantRepository == null
-                || notificationManager == null) {
+                || notificationManager == null
+                || clock == null) {
 
             throw new IllegalArgumentException(
-                    "Order, restaurant repositories and notification manager are required.");
+                    "Repositories, notification manager and clock are required.");
         }
 
         this.orderRepository = orderRepository;
         this.restaurantRepository = restaurantRepository;
         this.notificationManager = notificationManager;
+        this.clock = clock;
     }
 
     public Order placeOrder(
@@ -84,6 +105,80 @@ public class OrderService {
             DeliveryFeeStrategy deliveryFeeStrategy,
             PricingStrategy pricingStrategy) {
 
+        Restaurant restaurant = requireRestaurant(
+                restaurantId, deliveryZone, deliveryAddress);
+
+        Order order = new StandardOrder(
+                UUID.randomUUID().toString(),
+                customer,
+                restaurant,
+                items,
+                deliveryZone,
+                deliveryAddress,
+                distanceKm,
+                deliveryFeeStrategy,
+                pricingStrategy);
+
+        return validateAndSave(order);
+    }
+
+    public Order placeExpressOrder(
+            User customer,
+            String restaurantId,
+            List<OrderItem> items,
+            String deliveryZone,
+            String deliveryAddress,
+            BigDecimal expressFee) {
+
+        Restaurant restaurant = requireRestaurant(
+                restaurantId, deliveryZone, deliveryAddress);
+
+        Order order = new ExpressOrder(
+                UUID.randomUUID().toString(),
+                customer,
+                restaurant,
+                items,
+                deliveryZone,
+                deliveryAddress,
+                calculateDistanceForZone(deliveryZone),
+                new DistanceBasedDeliveryFeeStrategy(),
+                expressFee);
+
+        return validateAndSave(order);
+    }
+
+    public Order placeScheduledOrder(
+            User customer,
+            String restaurantId,
+            List<OrderItem> items,
+            String deliveryZone,
+            String deliveryAddress,
+            LocalDateTime scheduledDeliveryTime) {
+
+        Restaurant restaurant = requireRestaurant(
+                restaurantId, deliveryZone, deliveryAddress);
+
+        Order order = new ScheduledOrder(
+                UUID.randomUUID().toString(),
+                customer,
+                restaurant,
+                items,
+                deliveryZone,
+                deliveryAddress,
+                calculateDistanceForZone(deliveryZone),
+                new DistanceBasedDeliveryFeeStrategy(),
+                new PricingStrategy.RegularPricingStrategy(),
+                scheduledDeliveryTime,
+                clock);
+
+        return validateAndSave(order);
+    }
+
+    private Restaurant requireRestaurant(
+            String restaurantId,
+            String deliveryZone,
+            String deliveryAddress) {
+
         if (restaurantId == null || restaurantId.isBlank()) {
             throw new IllegalArgumentException(
                     "Restaurant ID is required.");
@@ -104,25 +199,12 @@ public class OrderService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Restaurant not found."));
 
-        String zone = deliveryZone.trim();
-
-        if (!restaurant.isZoneAllowed(zone)) {
+        if (!restaurant.isZoneAllowed(deliveryZone)) {
             throw new IllegalArgumentException(
                     "Delivery address is out of the restaurant's allowed zones.");
         }
 
-        Order order = new Order(
-                UUID.randomUUID().toString(),
-                customer,
-                restaurant,
-                items,
-                zone,
-                deliveryAddress.trim(),
-                distanceKm,
-                deliveryFeeStrategy,
-                pricingStrategy);
-
-        return validateAndSave(order);
+        return restaurant;
     }
 
     private Order validateAndSave(Order order) {
@@ -131,10 +213,10 @@ public class OrderService {
                     "Order is required.");
         }
 
-        Restaurant restaurant = restaurantRepository
-                .findById(order.getRestaurant().getId())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Restaurant not found."));
+        Restaurant restaurant = requireRestaurant(
+                order.getRestaurant().getId(),
+                order.getDeliveryZone(),
+                order.getDeliveryAddress());
 
         if (restaurant != order.getRestaurant()) {
             throw new IllegalArgumentException(
@@ -144,11 +226,6 @@ public class OrderService {
         if (!restaurant.isOpen()) {
             throw new IllegalArgumentException(
                     "Restaurant is closed.");
-        }
-
-        if (!restaurant.isZoneAllowed(order.getDeliveryZone())) {
-            throw new IllegalArgumentException(
-                    "Delivery address is out of the restaurant's allowed zones.");
         }
 
         double configuredMinimum = restaurant.getMinOrderAmount();
@@ -180,7 +257,6 @@ public class OrderService {
         return order;
     }
 
-    // Compatibility with the current order screen.
     public void placeOrderDirectly(Order order) {
         validateAndSave(order);
     }
@@ -189,7 +265,7 @@ public class OrderService {
         return validateAndSave(order);
     }
 
-    public  double calculateDistanceForZone(String zone) {
+    public double calculateDistanceForZone(String zone) {
         if (zone == null) {
             return 2.0;
         }

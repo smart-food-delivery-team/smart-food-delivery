@@ -170,6 +170,7 @@ public class Order {
 
         if (calculatedDeliveryFee == null
                 || calculatedDeliveryFee.signum() < 0) {
+
             throw new IllegalArgumentException(
                     "Delivery fee must not be null or negative.");
         }
@@ -180,6 +181,7 @@ public class Order {
 
         if (calculatedTotal == null
                 || calculatedTotal.signum() < 0) {
+
             throw new IllegalArgumentException(
                     "Order total must not be null or negative.");
         }
@@ -199,6 +201,10 @@ public class Order {
         this.total = calculatedTotal;
 
         this.status = OrderStatus.PENDING;
+    }
+
+    public OrderType getOrderType() {
+        return OrderType.STANDARD;
     }
 
     public String getId() {
@@ -271,6 +277,7 @@ public class Order {
 
         if (status == OrderStatus.CANCELLED
                 || status == OrderStatus.DELIVERED) {
+
             throw new IllegalStateException(
                     "Cannot pay for an order in status "
                             + status + ".");
@@ -303,6 +310,7 @@ public class Order {
         if (status == OrderStatus.CANCELLED
                 || status == OrderStatus.DELIVERED
                 || status == OrderStatus.OUT_FOR_DELIVERY) {
+
             throw new IllegalStateException(
                     "Cannot assign a driver to an order in status "
                             + status + ".");
@@ -338,6 +346,7 @@ public class Order {
 
         if (nextStatus == OrderStatus.CANCELLED
                 && payment != null) {
+
             throw new IllegalStateException(
                     "Cannot cancel a paid order without a refund.");
         }

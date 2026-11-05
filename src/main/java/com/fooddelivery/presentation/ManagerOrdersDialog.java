@@ -3,6 +3,7 @@ package com.fooddelivery.presentation;
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.math.BigDecimal;
+import java.time.format.DateTimeFormatter;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -11,6 +12,7 @@ import com.fooddelivery.domain.Driver;
 import com.fooddelivery.domain.Order;
 import com.fooddelivery.domain.OrderStatus;
 import com.fooddelivery.domain.Payment;
+import com.fooddelivery.domain.ScheduledOrder;
 import com.fooddelivery.persistence.OrderRepository;
 import com.fooddelivery.service.CashPaymentService;
 import com.fooddelivery.service.DriverAssignmentService;
@@ -24,6 +26,9 @@ public class ManagerOrdersDialog extends JDialog {
 
     private static final long serialVersionUID = 1L;
 
+    private static final DateTimeFormatter DATE_FORMAT =
+            DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm");
+
     private final OrderRepository orderRepository;
 
     private final DefaultTableModel model =
@@ -32,6 +37,8 @@ public class ManagerOrdersDialog extends JDialog {
                             "Order ID",
                             "Customer",
                             "Restaurant",
+                            "Type",
+                            "Scheduled Time",
                             "Status",
                             "Total",
                             "Payment",
@@ -75,7 +82,7 @@ public class ManagerOrdersDialog extends JDialog {
 
         this.orderRepository = orderRepository;
 
-        setSize(1200, 520);
+        setSize(1200, 540);
         setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(owner);
 
@@ -98,10 +105,13 @@ public class ManagerOrdersDialog extends JDialog {
         table.getColumnModel().getColumn(0)
                 .setPreferredWidth(280);
 
-        table.getColumnModel().getColumn(3)
+        table.getColumnModel().getColumn(4)
+                .setPreferredWidth(170);
+
+        table.getColumnModel().getColumn(5)
                 .setPreferredWidth(160);
 
-        table.getColumnModel().getColumn(9)
+        table.getColumnModel().getColumn(11)
                 .setPreferredWidth(170);
 
         JComboBox<String> strategyBox = new JComboBox<>(
@@ -263,7 +273,8 @@ public class ManagerOrdersDialog extends JDialog {
         controlsPanel.add(paymentPanel);
         controlsPanel.add(navigationPanel);
 
-        JPanel mainPanel = new JPanel(new BorderLayout(10, 10));
+        JPanel mainPanel = new JPanel(
+                new BorderLayout(10, 10));
 
         mainPanel.setBorder(
                 BorderFactory.createEmptyBorder(15, 15, 15, 15));
@@ -302,10 +313,20 @@ public class ManagerOrdersDialog extends JDialog {
         for (Order order : orderRepository.findAll()) {
             Driver driver = order.getAssignedDriver();
 
+            String scheduledTime = "-";
+
+            if (order instanceof ScheduledOrder scheduledOrder) {
+                scheduledTime =
+                        scheduledOrder.getScheduledDeliveryTime()
+                                .format(DATE_FORMAT);
+            }
+
             model.addRow(new Object[] {
                     order.getId(),
                     order.getCustomer().getUsername(),
                     order.getRestaurant().getName(),
+                    order.getOrderType(),
+                    scheduledTime,
                     order.getStatus(),
                     order.getTotal().toPlainString(),
                     order.getPaymentStatus(),
