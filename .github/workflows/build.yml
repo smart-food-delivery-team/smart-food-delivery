@@ -32,10 +32,10 @@ jobs:
       - name: Build, test and generate coverage
         run: mvn -B clean verify --file pom.xml
 
-		- name: Analyze with SonarCloud
-		        env:
-		          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-		        run: >
-		          mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
-		          --file pom.xml
-		          "-Dsonar.projectKey=smart-food-delivery-team_smart-food-delivery"
+      - name: Analyze with SonarCloud
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: >
+          mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
+          --file pom.xml
+          "-Dsonar.projectKey=smart-food-delivery-team_smart-food-delivery"
