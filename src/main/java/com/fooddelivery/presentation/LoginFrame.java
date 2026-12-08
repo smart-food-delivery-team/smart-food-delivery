@@ -7,6 +7,8 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import javax.swing.*;
 
@@ -36,6 +38,9 @@ public class LoginFrame extends JFrame {
 
     private static final long serialVersionUID = 1L;
 
+    private static final Logger LOGGER =
+            Logger.getLogger(LoginFrame.class.getName());
+
     private final AuthService authService;
     private final RestaurantService restaurantService;
     private final OrderService orderService;
@@ -43,9 +48,7 @@ public class LoginFrame extends JFrame {
     private final DriverAssignmentService assignmentService;
 
     private final JTextField usernameField = new JTextField();
-
-    private final JPasswordField passwordField =
-            new JPasswordField();
+    private final JPasswordField passwordField = new JPasswordField();
 
     public LoginFrame(
             AuthService authService,
@@ -65,9 +68,7 @@ public class LoginFrame extends JFrame {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
-        JPanel form = new JPanel(
-                new GridLayout(3, 2, 10, 15));
-
+        JPanel form = new JPanel(new GridLayout(3, 2, 10, 15));
         form.setBorder(
                 BorderFactory.createEmptyBorder(25, 25, 25, 25));
 
@@ -154,13 +155,16 @@ public class LoginFrame extends JFrame {
                 startApplication();
 
             } catch (RuntimeException error) {
-                error.printStackTrace();
+                LOGGER.log(
+                        Level.SEVERE,
+                        "Application startup failed. Error type: {0}",
+                        error.getClass().getSimpleName());
 
                 JOptionPane.showMessageDialog(
                         null,
                         "Could not start the application.\n"
-                                + error.getMessage()
-                                + "\nCheck the Console for details.",
+                                + "Please check the application configuration "
+                                + "or contact the administrator.",
                         "Startup Failed",
                         JOptionPane.ERROR_MESSAGE);
             }
@@ -174,22 +178,16 @@ public class LoginFrame extends JFrame {
         Path dataDirectory = Path.of("data").toAbsolutePath();
 
         Path usersFile = dataDirectory.resolve("users.txt");
-
         Path restaurantsFile =
                 dataDirectory.resolve("restaurants.txt");
-
         Path driversFile = dataDirectory.resolve("drivers.txt");
         Path ordersFile = dataDirectory.resolve("orders.txt");
 
         boolean createUsers = Files.notExists(usersFile);
-
-        boolean createRestaurants =
-                Files.notExists(restaurantsFile);
-
+        boolean createRestaurants = Files.notExists(restaurantsFile);
         boolean createDrivers = Files.notExists(driversFile);
 
-        UserRepository userRepository =
-                new UserRepository(usersFile);
+        UserRepository userRepository = new UserRepository(usersFile);
 
         if (createUsers) {
             addInitialUsers(userRepository);
@@ -221,8 +219,7 @@ public class LoginFrame extends JFrame {
 
         driverRepository.save();
 
-        AuthService authService =
-                new AuthService(userRepository);
+        AuthService authService = new AuthService(userRepository);
 
         RestaurantService restaurantService =
                 new RestaurantService(restaurantRepository);
@@ -240,9 +237,7 @@ public class LoginFrame extends JFrame {
                         orderRepository,
                         notificationManager);
 
-        System.out.println(
-                "Data folder: " + dataDirectory);
-
+        System.out.println("Data folder: " + dataDirectory);
         System.out.println(
                 "Email notifications configured for customer1.");
 
@@ -259,12 +254,10 @@ public class LoginFrame extends JFrame {
     private static NotificationManager createNotificationManager() {
         String username = requiredEnvironment("MAIL_USERNAME");
 
-        String appPassword =
-                requiredEnvironment("MAIL_APP_PASSWORD")
-                        .replace(" ", "");
+        String appPassword = requiredEnvironment("MAIL_APP_PASSWORD")
+                .replace(" ", "");
 
-        String customerEmail =
-                requiredEnvironment("CUSTOMER_EMAIL");
+        String customerEmail = requiredEnvironment("CUSTOMER_EMAIL");
 
         EmailService emailService = new SmtpEmailService(
                 "smtp.gmail.com",
@@ -275,8 +268,7 @@ public class LoginFrame extends JFrame {
         NotificationManager notificationManager =
                 new NotificationManager();
 
-        notificationManager.addObserver(
-                new ConsoleOrderObserver());
+        notificationManager.addObserver(new ConsoleOrderObserver());
 
         notificationManager.addObserver(
                 new EmailOrderObserver(
@@ -298,9 +290,7 @@ public class LoginFrame extends JFrame {
         return value.trim();
     }
 
-    private static void addInitialUsers(
-            UserRepository repository) {
-
+    private static void addInitialUsers(UserRepository repository) {
         repository.add(new User(
                 "customer1",
                 "customer123",
@@ -344,9 +334,7 @@ public class LoginFrame extends JFrame {
         repository.add(closedRestaurant);
     }
 
-    private static void addInitialDrivers(
-            DriverRepository repository) {
-
+    private static void addInitialDrivers(DriverRepository repository) {
         repository.add(new BicycleDriver(
                 "d1",
                 "Ahmad",
