@@ -54,6 +54,7 @@ public class CashPaymentService implements PaymentService {
                 order.getId(),
                 order.getTotal(),
                 amountReceived);
+
         order.recordPayment(payment);
 
         orderRepository.save();

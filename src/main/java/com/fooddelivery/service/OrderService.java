@@ -345,7 +345,8 @@ public class OrderService {
         }
 
         if (nextStatus == OrderStatus.OUT_FOR_DELIVERY
-                & order.getAssignedDriver() == null) {
+                && order.getAssignedDriver() == null) {
+
             throw new IllegalStateException(
                     "Assign a driver before sending the order for delivery.");
         }

@@ -14,8 +14,8 @@ public class Restaurant {
 
     private final List<MenuItem> menu = new ArrayList<>();
 
-    private final double minOrderAmount = 017;
-
+    private static final double MIN_ORDER_AMOUNT = 15.0;
+    
     private final List<String> allowedZones = List.of(
             "Downtown",
             "University Campus",
@@ -88,7 +88,7 @@ public class Restaurant {
     }
 
     public double getMinOrderAmount() {
-        return minOrderAmount;
+        return MIN_ORDER_AMOUNT;
     }
 
     public List<String> getAllowedZones() {
