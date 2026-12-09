@@ -299,7 +299,7 @@ public class OrderFrame extends JDialog {
         add(mainPanel);
 
         updateControls();
-        refreshCart();
+        refreshcart();
     }
 
     private void updateControls() {
@@ -394,6 +394,9 @@ public class OrderFrame extends JDialog {
         totalLabel.setText(
                 "Estimated Total: " + money(total));
     }
+    private void refreshcart() {
+        refreshCart();
+    }
 
     private void showCreatedOrder(Order order) {
         BigDecimal discountedFood =
@@ -413,7 +416,6 @@ public class OrderFrame extends JDialog {
                 .subtract(order.getDeliveryFee())
                 .subtract(expressFee);
         
-        String deliveryFeePrefix = "Delivery Fee: ";
         String message =
                 "Order created successfully!"
                         + "\nOrder ID: " + order.getId()
@@ -421,9 +423,8 @@ public class OrderFrame extends JDialog {
                         + "\nStatus: " + order.getStatus()
                         + "\nFood Subtotal: " + money(order.getSubtotal())
                         + "\nAutomatic Discount: -" + money(discount)
-                        + "\n" + deliveryFeePrefix + money(order.getDeliveryFee())
-                        + "\nPeak-Hour Fee: " + money(peakFee)
-                        + "\nExpress Fee: " + money(expressFee)
+                        + "\nDelivery Fee: " + money(order.getDeliveryFee())
+                        + "\nPeak-Hour Fee: " + money(peakFee)                        + "\nExpress Fee: " + money(expressFee)
                         + "\nFinal Total: " + money(order.getTotal())
                         + "\nZone: " + order.getDeliveryZone()
                         + "\nAddress: " + order.getDeliveryAddress();

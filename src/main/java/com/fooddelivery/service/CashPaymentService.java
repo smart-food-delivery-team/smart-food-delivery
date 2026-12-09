@@ -54,7 +54,6 @@ public class CashPaymentService implements PaymentService {
                 order.getId(),
                 order.getTotal(),
                 amountReceived);
-        BigDecimal change = payment.getChange();
         order.recordPayment(payment);
 
         orderRepository.save();

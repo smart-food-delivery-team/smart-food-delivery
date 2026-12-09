@@ -14,7 +14,7 @@ public class Restaurant {
 
     private final List<MenuItem> menu = new ArrayList<>();
 
-    private final double minOrderAmount = 15.0;
+    private final double minOrderAmount = 017;
 
     private final List<String> allowedZones = List.of(
             "Downtown",
