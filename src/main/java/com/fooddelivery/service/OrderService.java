@@ -344,11 +344,11 @@ public class OrderService {
                     "Order status is required.");
         }
 
-        if (nextStatus == OrderStatus.OUT_FOR_DELIVERY
-                && order.getAssignedDriver() == null) {
-
-            throw new IllegalStateException(
-                    "Assign a driver before sending the order for delivery.");
+        if (nextStatus == OrderStatus.OUT_FOR_DELIVERY) {
+            if (order.getAssignedDriver() == null) {
+                throw new IllegalStateException(
+                        "Assign a driver before sending the order for delivery.");
+            }
         }
 
         order.setStatus(nextStatus);

@@ -412,7 +412,8 @@ public class OrderFrame extends JDialog {
                 .subtract(discountedFood)
                 .subtract(order.getDeliveryFee())
                 .subtract(expressFee);
-
+        
+        String deliveryFeePrefix = "Delivery Fee: ";
         String message =
                 "Order created successfully!"
                         + "\nOrder ID: " + order.getId()
@@ -420,7 +421,7 @@ public class OrderFrame extends JDialog {
                         + "\nStatus: " + order.getStatus()
                         + "\nFood Subtotal: " + money(order.getSubtotal())
                         + "\nAutomatic Discount: -" + money(discount)
-                        + "\nDelivery Fee: " + money(order.getDeliveryFee())
+                        + "\n" + deliveryFeePrefix + money(order.getDeliveryFee())
                         + "\nPeak-Hour Fee: " + money(peakFee)
                         + "\nExpress Fee: " + money(expressFee)
                         + "\nFinal Total: " + money(order.getTotal())
